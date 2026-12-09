@@ -21,6 +21,10 @@ Linux and Steam Deck only for now.
 - **20 monsters**, about **110 items**, **2 spells** and **4 classes** (Sharpshooter, Prophet, Tourist, Lunatic)
 - Golden keys and symbols for pedestals, poisonous Burg sewage, WR's lore books
 - Fixes to bugs in the original mod (monsters never fled, Death Coil never fired, and others)
+- **New in this port:** the **Rat King**, a rare mini-boss in the Burg's sewers with his royal rats and sewer
+  roaches, who carries the **Sewer Waders**: boots that make you immune to the Burg's poisonous sewage
+- WR's own looks for its marble gates, bloody spear traps and blue furniture; WR's class icons recoloured from
+  Barony's own
 - **Your DLC works:** owned DLC is unlocked through Steam, each one separately (you don't need all of them)
 - Co-op: every player needs this installed; the host's route choices are sent to everyone
 

@@ -7,6 +7,7 @@ Also writes tools/item_map.json: WR item id -> v5 item id (for map conversion).
 """
 import json
 import os
+import sys
 import re
 import shutil
 
@@ -120,6 +121,15 @@ def slot_and_tooltip(name, cat):
     return "", "tooltip_scroll"
 
 
+OWN_ITEMS = [
+    ("sewer_waders", {"item_id": 634, "third_person_model_index": 2792, "first_person_model_index": 2792,
+                      "gold_value": 150, "weight_value": 25, "item_level": -1, "item_category": "ARMOR",
+                      "equip_slot": "boots", "item_images": ["items/images/SewerWaders.png"], "stats": {"AC": 2},
+                      "tooltip": {"type": "tooltip_armor_boots"}},
+     "sewer waders", "rubber boots"),
+]
+
+
 def main():
     wr_e, v5_e = enum(f"{ROOT}/wicked/src/items.hpp"), enum(f"{ROOT}/upstream/src/items.hpp")
     v5_e = v5_e[:v5_e.index("SPELLBOOK_DOMINATE") + 1]   # official v5 items only (WR's are appended after)
@@ -197,6 +207,10 @@ def main():
         print("spells merged:", list(wr_spells), "spell icons:", len(imgs))
     os.makedirs(f"{ROOT}/wr-src/items", exist_ok=True)
     os.makedirs(f"{ROOT}/wr-src/lang", exist_ok=True)
+    # items new to this port (not from WR): engine enum after WR's items, models/icons from wr-derived.json
+    for key, entry, ident, unident in OWN_ITEMS:
+        items["items"][key] = entry
+        names["items"][key] = {"name_identified": ident, "name_unidentified": unident}
     json.dump(items, open(f"{ROOT}/wr-src/items/items.json", "w"), indent=1)
     json.dump(names, open(f"{ROOT}/wr-src/lang/item_names.json", "w"), indent=1)
     json.dump(item_map, open(f"{ROOT}/tools/item_map.json", "w"))

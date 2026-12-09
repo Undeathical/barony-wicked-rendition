@@ -1,0 +1,118 @@
+{
+ "version": 1,
+ "stats": {
+  "name": "Rat King",
+  "type": "rat",
+  "sex": 1,
+  "appearance": 20415,
+  "HP": 220,
+  "MAXHP": 220,
+  "MP": 10,
+  "MAXMP": 10,
+  "STR": 10,
+  "DEX": 6,
+  "CON": 8,
+  "INT": -2,
+  "PER": 4,
+  "CHR": -1,
+  "EXP": 0,
+  "LVL": 12,
+  "GOLD": 0
+ },
+ "misc_stats": {
+  "RANDOM_STR": 0,
+  "RANDOM_DEX": 0,
+  "RANDOM_CON": 0,
+  "RANDOM_INT": 0,
+  "RANDOM_PER": 0,
+  "RANDOM_CHR": 0,
+  "RANDOM_MAXHP": 0,
+  "RANDOM_HP": 0,
+  "RANDOM_MAXMP": 0,
+  "RANDOM_MP": 0,
+  "RANDOM_LVL": 0,
+  "RANDOM_GOLD": 0
+ },
+ "proficiencies": {
+  "Tinkering": 0,
+  "Stealth": 0,
+  "Trading": 0,
+  "Appraise": 0,
+  "Swimming": 0,
+  "Leader": 0,
+  "Casting": 0,
+  "Magic": 0,
+  "Ranged": 0,
+  "Sword": 0,
+  "Mace": 0,
+  "Axe": 0,
+  "Polearm": 0,
+  "Shield": 0,
+  "Unarmed": 0,
+  "Alchemy": 0
+ },
+ "equipped_items": {},
+ "inventory_items": [
+  {
+   "type": "sewer_waders",
+   "status": [
+    "serviceable",
+    "excellent"
+   ],
+   "beatitude": [
+    0,
+    1
+   ],
+   "count": [
+    1,
+    1
+   ],
+   "appearance": "random",
+   "identified": false,
+   "spawn_percent_chance": 100,
+   "drop_percent_chance": 100,
+   "slot_weighted_chance": 1
+  },
+  {
+   "type": "food_cheese",
+   "status": [
+    "worn",
+    "serviceable"
+   ],
+   "beatitude": [
+    0,
+    0
+   ],
+   "count": [
+    2,
+    4
+   ],
+   "appearance": "random",
+   "identified": true,
+   "spawn_percent_chance": 100,
+   "drop_percent_chance": 100,
+   "slot_weighted_chance": 1
+  }
+ ],
+ "properties": {
+  "monster_name_always_display_as_generic_species": false,
+  "populate_empty_equipped_items_with_default": false,
+  "populate_default_inventory": false,
+  "disable_miniboss_chance": true,
+  "force_player_recruitable": false,
+  "force_player_friendly": false,
+  "force_player_enemy": false,
+  "disable_item_drops": false,
+  "xp_award_percent": 300,
+  "enable_casting_inventory_spellbooks": false,
+  "spellbook_cast_cooldown": 250
+ },
+ "followers": {
+  "num_followers": 4,
+  "follower_variants": {
+   "rat_king_guard": 2,
+   "rat_king_roach": 2
+  }
+ },
+ "_comment": "The Rat King: a Burg sewer mini-boss added by this port. Carries the sewer waders."
+}

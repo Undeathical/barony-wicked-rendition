@@ -53,9 +53,9 @@ SPRITE_MAP = {
     168: 127,   # bloody rock -> decoration (model forced below)
     172: 127,   # snow grass -> decoration
     173: 127,   # sewer garbage -> decoration
-    170: 122,   # blue bed -> arcane bed
-    171: 60,    # blue chair -> chair
-    175: 60,    # stool -> chair
+    170: 231,   # blue bed -> bed with WR's model (WR::preAssignLook)
+    171: 232,   # blue chair -> chair with WR's model
+    175: 233,   # stool -> chair with WR's stool model
     # WR monsters -> their own v5 editor ids (134-153, see entity_shared.cpp editorSpriteTypeToMonster)
     161: 134,   # cockroach
     163: 135,   # burg guard
@@ -88,9 +88,9 @@ SPRITE_MAP.update({
     212: 59,    # metal table -> table
     174: 127,   # sewer pillar -> decoration (model forced)
     178: 127,   # purple floor grass -> decoration (model forced)
-    169: 64,    # bloody spear trap -> spear trap (The Flesh)
-    210: 19,    # marble gate (north-south) -> gate (time fragments)
-    211: 20,    # marble gate (east-west) -> gate
+    169: 230,   # bloody spear trap -> spear trap with WR's model (The Flesh)
+    210: 228,   # marble gate (north-south) -> gate with WR's marble model (time fragments)
+    211: 229,   # marble gate (east-west) -> gate with WR's marble model
     208: 127,   # grass vines -> decoration (model forced)
     209: 127,   # tall wheat -> decoration (model forced, raised)
     213: 116,   # pedestal lock (vault golden-key slots) -> pedestal (orb type 3 = golden key, see actpedestal)
@@ -227,10 +227,17 @@ def apply_patches(out):
     derived = os.path.join(pdir, "derived.json")
     if os.path.isfile(derived):
         import pngtint
+        models_txt = os.path.join(out, "models/models.txt")
         for d in json.load(open(derived))["derived"]:
             dst = os.path.join(out, d["dst"])
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            pngtint.derive(os.path.join(GAME, d["src"]), dst, d["hue"], d.get("spread", 0.25), d.get("tint", 0.0))
+            make = pngtint.derive_vox if d["dst"].endswith(".vox") else pngtint.derive
+            make(os.path.join(GAME, d["src"]), dst, d["hue"], d.get("spread", 0.25), d.get("tint", 0.0))
+            if "model_index" in d:
+                lines = [l for l in open(models_txt, encoding="latin-1").read().replace("\r\n", "\n").split("\n") if l.strip()]
+                assert len(lines) == d["model_index"], f"{d['dst']}: next model index is {len(lines)}, engine expects {d['model_index']}"
+                lines.append(d["dst"])
+                open(models_txt, "w", encoding="latin-1").write("\n".join(lines) + "\n")
     files = os.path.join(pdir, "files")
     if os.path.isdir(files):
         shutil.copytree(files, out, dirs_exist_ok=True)

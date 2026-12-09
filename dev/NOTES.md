@@ -97,6 +97,38 @@ Catacombs: lone shop 18, stone puzzle 19. Other secret depths keep v5's. Test: W
 - Custom exits named `wr:<cmd>` are resolved by WR::customPortal (tools/convert.py CUSTOM_EXITS)
 - Testing: `WR_TEST_WARP=<cmd>` (or `map=<name>`) takes that exit 3 s into the run; `/wr_warp <cmd>` in game
 
+## Other mods, DLC, packaging (2026-12-09)
+- DLC: WR::steamDlcUnlock dlopens Barony's libsteam_api.so (flat API) and unlocks each owned DLC separately
+- Workshop mods merged by tools/convert.py MODS (as differences from base files): music pack, Morshu shopkeepers,
+  Flintlocks (firearm text only), Item Randomizer V501. Prince of Nightmares (CAMPAIGN_MODS) is written to
+  ~/.barony-wr/mods as a local mod; WR routes stand down while a mod's levels.txt is active.
+  More Classes can't be merged (it is a compiled program; no public source).
+- Mods menu: clearAllMountedPaths keeps wr-data mounted (it used to drop all 381 WR models)
+- Packaging: ./package.sh -> dist/repo (public tree) + dist/barony-wr-linux-x86_64-<v>.tar.gz. Nothing from Barony
+  or WR is shipped: patches/ holds JSON differences, a list of files copied from the player's WR download, and
+  wr-derived.json (class icons recoloured at install by tools/pngtint.py). install.sh searches all Steam libraries.
+  engine/wicked-rendition.patch = git format-patch from v5.0.2 (be0e3aa2); apply with `git am --keep-cr`.
+- Tests: tests/run-floor.sh (GAME_DIR, WR_TEST_CLASS, WR_TEST_WARP, WR_TEST_MOUNT), tests/menu.sh + xdotool for
+  menus (focus the window; press/release with a pause, plain `click` is dropped)
+
+## Second pass (2026-12-09, later)
+- BUG FIXED: tools/entities_upstream.json lacked the WR monster editor ids 134-153 (type 1, monster stats), so every
+  converted map with a hand-placed WR monster loaded misaligned (abyss arena columns/chloroshes gone, lich with
+  garbage stats). tests/check_types.py now compares the table with checkSpriteType() (run by package.sh).
+- Fallen lich verified with WR_TEST_HURT: clones every 20 s, columns break at half, pedestals open on death.
+- Holiday model cache: saved to ~/.barony-wr/models_holiday<N>.cache (v5 used the game's shipped holiday cache,
+  which never matches WR's model list, so every December launch rebuilt for ~35 s). install.sh clears caches.
+- WR looks: editor ids 228-233 (marble gates, bloody spear trap, blue bed/chair, stool) = v5 base entity + WR model
+  (WR::preAssignLook / applyLooks).
+- New content: SEWER_WADERS (item 634; models 2792-2796 appended by wr-derived.json, recoloured leather boots;
+  immune to poison moss) and the Rat King (data/custom-monsters/rat_king*.json; Burg curve: rat variants 2:1).
+- Mods menu keeps wr-data mounted; install.sh tested fresh (also from the GitHub release).
+- Tests: tests/sweep.sh (every floor/route/secret level/exit), tests/mp.sh (two copies, LAN, WR_TEST_NET driver,
+  WR_USER_DIR), WR_TEST_HURT census, WR_TEST_HEARTBEAT.
+- Not done: Windows (official builds use Visual Studio; MinGW unsupported upstream), cryptic spiral / haunted
+  house (extra data after the entity list in their old 2.4/2.6 format), More Classes (closed program).
+- OpenAL audio path in v5 is out of date (WR_AUDIO=openal does not build); sound needs the FMOD headers.
+
 ## Known gaps
 - Fallen lich's phases are ported but untested in a real fight
 - Blue bed/chair and stool use v5 furniture; marble gates and bloody spear traps use v5's models

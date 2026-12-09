@@ -79,6 +79,16 @@
                     "variants": {
                         "default": 1
                     }
+                },
+                {
+                    "name": "rat",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 2,
+                        "rat_king": 1
+                    }
                 }
             ]
         },

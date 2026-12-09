@@ -1,13 +1,94 @@
 {
- "_comment": "Files made at install from the player's own Barony files. hue 0-360; tint = faint colour for the greyed-out icon",
+ "_comment": "Files made at install from the player's own Barony files. hue 0-360; tint = faint colour for greyed-out icons; model_index = appended to models.txt at that index (the engine uses it)",
  "derived": [
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_LunaticOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_JesterOn_00.png", "hue": 100, "spread": 0.2},
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Lunatic_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Jester_00.png", "hue": 100, "tint": 0.18},
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ProphetOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ClericOn_00.png", "hue": 275, "spread": 0.3},
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Prophet_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Cleric_00.png", "hue": 275, "tint": 0.18},
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_SharpshooterOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_HunterOn_00.png", "hue": 205, "spread": 0.3},
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Sharpshooter_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Hunter_00.png", "hue": 205, "tint": 0.18},
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_TouristOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_WandererOn_00.png", "hue": 35, "spread": 0.3},
-  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Tourist_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Wanderer_00.png", "hue": 35, "tint": 0.18}
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_LunaticOn_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_JesterOn_00.png",
+   "hue": 100,
+   "spread": 0.2
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Lunatic_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Jester_00.png",
+   "hue": 100,
+   "tint": 0.18
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ProphetOn_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ClericOn_00.png",
+   "hue": 275,
+   "spread": 0.3
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Prophet_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Cleric_00.png",
+   "hue": 275,
+   "tint": 0.18
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_SharpshooterOn_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_HunterOn_00.png",
+   "hue": 205,
+   "spread": 0.3
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Sharpshooter_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Hunter_00.png",
+   "hue": 205,
+   "tint": 0.18
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_TouristOn_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_WandererOn_00.png",
+   "hue": 35,
+   "spread": 0.3
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Tourist_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Wanderer_00.png",
+   "hue": 35,
+   "tint": 0.18
+  },
+  {
+   "dst": "items/images/SewerWaders.png",
+   "src": "items/images/LeatherBoots.png",
+   "hue": 95,
+   "spread": 0.15
+  },
+  {
+   "dst": "models/items/SewerWaders.vox",
+   "src": "models/items/LeatherBoots.vox",
+   "hue": 95,
+   "spread": 0.15,
+   "model_index": 2792
+  },
+  {
+   "dst": "models/creatures/human/MaleLegRightWaders.vox",
+   "src": "models/creatures/human/MaleLegRightBoots.vox",
+   "hue": 95,
+   "spread": 0.15,
+   "model_index": 2793
+  },
+  {
+   "dst": "models/creatures/human/FemaleLegRightWaders.vox",
+   "src": "models/creatures/human/FemaleLegRightBoots.vox",
+   "hue": 95,
+   "spread": 0.15,
+   "model_index": 2794
+  },
+  {
+   "dst": "models/creatures/human/MaleLegLeftWaders.vox",
+   "src": "models/creatures/human/MaleLegLeftBoots.vox",
+   "hue": 95,
+   "spread": 0.15,
+   "model_index": 2795
+  },
+  {
+   "dst": "models/creatures/human/FemaleLegLeftWaders.vox",
+   "src": "models/creatures/human/FemaleLegLeftBoots.vox",
+   "hue": 95,
+   "spread": 0.15,
+   "model_index": 2796
+  }
  ]
 }

@@ -103,6 +103,9 @@ exec "$RUNTIME" -- ./barony.x86_64 "\$@"
 EOS
 chmod +x "$INSTALL_DIR/play.sh"
 
+# old model caches may not match the new data
+rm -f "$USER_DIR"/models*.cache
+
 # ---- build the Wicked Rendition data from the player's own files ------------------------------------------
 say "Building Wicked Rendition data (about a minute)..."
 rm -rf "$INSTALL_DIR/wr-data.new"

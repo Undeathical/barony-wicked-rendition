@@ -86,3 +86,15 @@ def recolour(pixels, hue, spread=0.25, tint=0.0):
 def derive(src, dst, hue, spread=0.25, tint=0.0):
     w, h, px = read_png(src)
     write_png(dst, w, h, recolour(px, hue, spread, tint))
+
+
+def derive_vox(src, dst, hue, spread=0.25, tint=0.0):
+    """Recolour a Barony .vox model (sizes, voxel grid, 256x RGB palette on a 0-63 scale)."""
+    data = bytearray(open(src, "rb").read())
+    pal = data[-768:]
+    pixels = [(min(255, pal[i] * 4), min(255, pal[i + 1] * 4), min(255, pal[i + 2] * 4), 255) for i in range(0, 768, 3)]
+    out = recolour(pixels, hue, spread, tint)
+    for n, (r, g, b, _) in enumerate(out):
+        pal[n * 3:n * 3 + 3] = bytes((r // 4, g // 4, b // 4))
+    data[-768:] = pal
+    open(dst, "wb").write(bytes(data))

@@ -3791,6 +3791,25 @@
     "tooltip": {
      "type": "tooltip_sword"
     }
+   },
+   "sewer_waders": {
+    "item_id": 634,
+    "third_person_model_index": 2792,
+    "first_person_model_index": 2792,
+    "gold_value": 150,
+    "weight_value": 25,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/SewerWaders.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
    }
   },
   "spells": {
@@ -4280,6 +4299,10 @@
    "needle": {
     "name_identified": "needle",
     "name_unidentified": "needle"
+   },
+   "sewer_waders": {
+    "name_identified": "sewer waders",
+    "name_unidentified": "rubber boots"
    }
   }
  }
