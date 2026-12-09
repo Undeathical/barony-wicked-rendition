@@ -13,7 +13,11 @@ then fix its bugs, rebalance it, and add new content.
 
 ## Sound
 Needs the FMOD Engine 2.02.x headers (free fmod.com account). Put the `inc/` folder from the
-Linux download at `deps/fmod/inc/` and rerun `./build.sh`; it links against the game's own libfmod.so.13.
+Linux download at `deps/fmod/inc/` and rerun `./build.sh`; it links against the game's own libfmod.so.13
+(Barony ships 2.02.12; 2.02.35 headers work, 2.04 ones are refused with FMOD error 20 = header mismatch).
+WR area music: WR::areaMusic / WR::bossMusic (table from WR's sound_game.cpp), hooked into
+engine/audio/music.cpp handleLevelMusic. Tests: tests/listen.sh floor mask secs (silent virtual sink + recording;
+FMOD ignores PULSE_SINK so the stream is moved), tests/musicmatch.py, tests/listen-all.sh.
 Without them the build is silent. (OpenAL is broken in v5 upstream; not worth reviving.)
 
 ## Run (outside Steam)
@@ -132,7 +136,6 @@ Catacombs: lone shop 18, stone puzzle 19. Other secret depths keep v5's. Test: W
 ## Known gaps
 - Fallen lich's phases are ported but untested in a real fight
 - Blue bed/chair and stool use v5 furniture; marble gates and bloody spear traps use v5's models
-- WR area music not hooked up (and no sound until FMOD)
 - Cryptic spiral and haunted house maps can't be parsed reliably
 - WR's minetown/greatcastle/... copies are not used: v5's own versions are (with fragment portals added)
 - Golden keys can't yet be traded to the mysterious shopkeeper (WR: inquisitor gear)

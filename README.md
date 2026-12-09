@@ -62,8 +62,9 @@ Mods that ship their own game program (e.g. More Classes) can't be combined with
 
 ## Known limits
 
-- **No sound** in the prebuilt download: Barony's audio library (FMOD) headers can't be redistributed. To build
-  with sound, get the FMOD Engine 2.02 headers from fmod.com and use `engine/build-from-source.sh`.
+- Sound and music use the FMOD library that comes with your copy of Barony (`libfmod.so.13`); none is included
+  here. Building from source with sound needs the FMOD Engine 2.02 headers (free fmod.com account), see
+  `engine/build-from-source.sh`; without them the source build is silent.
 - No Steam online lobbies (this build has no Steamworks); play together over direct IP / LAN instead. Multiplayer
   has had little testing so far: reports welcome.
 - Achievements are off (the game marks these runs as modded).

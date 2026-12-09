@@ -8,7 +8,7 @@ RT=$HOME/.local/share/Steam/steamapps/common/SteamLinuxRuntime_sniper
 printf "/startfloor %s\n/wr_route %s\n%b" "$FLOOR" "$MASK" "${WR_EXTRA_CMDS:-}" > "$HERE/autoexec.cfg"
 cat > "$HERE/launch.sh" <<EOS
 #!/bin/bash
-cd ${GAME_DIR:-$HOME/Games/BaronyWR} && WR_TEST_SUMMON=${WR_TEST_SUMMON:-} WR_TEST_ITEMS=${WR_TEST_ITEMS:-} WR_TEST_EQUIP=${WR_TEST_EQUIP:-} WR_TEST_WARP=${WR_TEST_WARP:-} WR_TEST_MOUNT=${WR_TEST_MOUNT:-} WR_TEST_HURT=${WR_TEST_HURT:-} WR_TEST_HEARTBEAT=${WR_TEST_HEARTBEAT:-} WR_AUTOEXEC=$HERE/autoexec.cfg exec $RT/run -- ./barony.x86_64 -quickstart=${WR_TEST_CLASS:-Barbarian} -nosound
+cd ${GAME_DIR:-$HOME/Games/BaronyWR} && WR_TEST_SUMMON=${WR_TEST_SUMMON:-} WR_TEST_ITEMS=${WR_TEST_ITEMS:-} WR_TEST_EQUIP=${WR_TEST_EQUIP:-} WR_TEST_WARP=${WR_TEST_WARP:-} WR_TEST_MOUNT=${WR_TEST_MOUNT:-} WR_TEST_HURT=${WR_TEST_HURT:-} WR_TEST_HEARTBEAT=${WR_TEST_HEARTBEAT:-} WR_AUTOEXEC=$HERE/autoexec.cfg exec $RT/run -- ./barony.x86_64 -quickstart=${WR_TEST_CLASS:-Barbarian} ${WR_TEST_SOUND:+}$( [ -n "$WR_TEST_SOUND" ] || echo -nosound)
 EOS
 chmod +x "$HERE/launch.sh"
 rm -f /tmp/gamescope.png

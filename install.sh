@@ -94,6 +94,12 @@ ln -sfn "$BARONY_DIR/steam_appid.txt" "$INSTALL_DIR/steam_appid.txt"
 install -m 755 "$HERE/bin/barony.x86_64" "$INSTALL_DIR/barony.x86_64"
 rm -rf "$INSTALL_DIR/wr-libs"
 cp -a "$HERE/bin/wr-libs" "$INSTALL_DIR/wr-libs"
+# sound: Barony's own FMOD library (2.02), which our program is built against
+if [ -e "$BARONY_DIR/libfmod.so.13" ]; then
+    ln -sfn "$BARONY_DIR/libfmod.so.13" "$INSTALL_DIR/wr-libs/libfmod.so.13"
+else
+    echo "warning: Barony's libfmod.so.13 not found; the game will run without sound"
+fi
 
 cat > "$INSTALL_DIR/play.sh" <<EOS
 #!/bin/bash

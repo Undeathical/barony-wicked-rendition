@@ -97,6 +97,10 @@ Wicked Rendition by Luscnir and contributors; source code at https://github.com/
 Its maps, models, images, sounds and text are not included here: the installer reads them from the player's
 own Steam Workshop download (item 1828792406).
 
+## FMOD
+Sound and music use FMOD Engine by Firelight Technologies Pty Ltd (https://www.fmod.com). FMOD is not included:
+the game loads the copy of the library that ships with the player's Barony.
+
 ## Bundled library
 `bin/wr-libs/libphysfs.so*`: PhysicsFS 3.0.2 by Ryan C. Gordon, zlib licence
 (https://github.com/icculus/physfs).

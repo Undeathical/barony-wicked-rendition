@@ -381,6 +381,13 @@ def main(out):
     sprite_map, nsp, msp = merge_list(f"{GAME}/images/sprites.txt", f"{WR}/images/sprites.txt", f"{out}/images/sprites.txt", out)
     print(f"tiles: +{nt} (missing {mt})  models: +{nm} (missing {len(mm)})  sounds: +{ns} (missing {len(ms)})  "
           f"sprites: +{nsp} (missing {len(msp)})")
+    # WR's area music (Burg, Tundra, Catacombs, ...): new file names only, picked by WR::areaMusic in the engine
+    os.makedirs(f"{out}/music", exist_ok=True)
+    wr_music = [f for f in sorted(os.listdir(f"{WR}/music")) if f.lower().endswith(".ogg")
+                and not os.path.isfile(f"{GAME}/music/{f}")]
+    for f in wr_music:
+        shutil.copy2(f"{WR}/music/{f}", f"{out}/music/{f}")
+    print(f"music: {len(wr_music)} WR tracks")
     # WR -> merged index tables, used when porting WR code (tools/port_monster.py)
     json.dump({"tiles": tile_map, "models": model_map, "sounds": sound_map, "sprites": sprite_map},
               open(os.path.join(TOOLS, "index_maps.json"), "w"))
