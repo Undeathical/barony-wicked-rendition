@@ -1,0 +1,4 @@
+bin/
+engine/work/
+tools/index_maps.json
+__pycache__/

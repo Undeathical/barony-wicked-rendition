@@ -1,0 +1,4286 @@
+{
+ "data/class_descriptions.json": {
+  "descriptions": {
+   "class_sharpshooter": {
+    "id": 26,
+    "stats": [
+     "average",
+     "good",
+     "decent",
+     "bad",
+     "decent",
+     "bad"
+    ],
+    "survival_complexity": [
+     4,
+     1
+    ],
+    "line_spacing": [
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     4
+    ],
+    "desc": [
+     "Sharpshooter",
+     "Specialized in archery, this",
+     "armored archer is more",
+     "resistant than most ranged",
+     "fighters.",
+     "Sharpshooters start with a",
+     "blessed makeshift bow, a full",
+     "quiver and bear traps to keep",
+     "foes at a distance.",
+     "Up close, a stone axe is all",
+     "that stands between them and",
+     "their enemies."
+    ]
+   },
+   "class_prophet": {
+    "id": 27,
+    "stats": [
+     "poor",
+     "poor",
+     "bad",
+     "average",
+     "good",
+     "good"
+    ],
+    "survival_complexity": [
+     3,
+     3
+    ],
+    "line_spacing": [
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     4
+    ],
+    "desc": [
+     "Prophet",
+     "With the ability to heal and",
+     "see what others don't, the",
+     "Prophet brings life to the",
+     "dungeon.",
+     "Prophets carry healing magic",
+     "and a sacrificial dagger,",
+     "which trades their own blood",
+     "for strength and power.",
+     "Frail of body, they must",
+     "choose carefully when to",
+     "pay that price."
+    ]
+   },
+   "class_tourist": {
+    "id": 28,
+    "stats": [
+     "average",
+     "average",
+     "average",
+     "average",
+     "average",
+     "average"
+    ],
+    "survival_complexity": [
+     2,
+     2
+    ],
+    "line_spacing": [
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     4
+    ],
+    "desc": [
+     "Tourist",
+     "Didn't expect to be in a",
+     "dungeon. The Tourist starts",
+     "with random attributes,",
+     "skills, gold and equipment.",
+     "Every Tourist is different:",
+     "some arrive well armed and",
+     "wealthy, others with little",
+     "more than a snack.",
+     "Adapt to whatever fortune",
+     "has packed in the luggage."
+    ]
+   },
+   "class_lunatic": {
+    "id": 29,
+    "stats": [
+     "bad",
+     "decent",
+     "poor",
+     "average",
+     "decent",
+     "decent"
+    ],
+    "survival_complexity": [
+     1,
+     5
+    ],
+    "line_spacing": [
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     0,
+     0,
+     4
+    ],
+    "desc": [
+     "Lunatic",
+     "Will die to anyone and",
+     "anything. The Lunatic can",
+     "never have more than 1 HP.",
+     "Avoiding direct combat, the",
+     "Lunatic has to improvise with",
+     "unusual tools to survive: a",
+     "unicorn horn, a green torch",
+     "and a deep well of mana.",
+     "Not recommended for the",
+     "faint of heart."
+    ]
+   }
+  }
+ },
+ "data/class_hotbars.json": {
+  "classes": {
+   "class_sharpshooter": {
+    "modern": {
+     "0": {
+      "items": [
+       "makeshift_bow"
+      ]
+     },
+     "1": {
+      "items": [
+       "stone_axe"
+      ]
+     },
+     "2": {
+      "items": [
+       "tool_beartrap"
+      ]
+     },
+     "3": {
+      "items": [
+       "quiver_heavy"
+      ]
+     },
+     "4": {
+      "items": [
+       "potion_healing"
+      ]
+     },
+     "5": {
+      "items": []
+     },
+     "6": {
+      "items": [
+       "spell_dash",
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "7": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    },
+    "classic": {
+     "0": {
+      "items": [
+       "makeshift_bow"
+      ]
+     },
+     "1": {
+      "items": [
+       "quiver_heavy"
+      ]
+     },
+     "2": {
+      "items": [
+       "stone_axe"
+      ]
+     },
+     "3": {
+      "items": [
+       "potion_healing"
+      ]
+     },
+     "4": {
+      "items": [
+       "tool_beartrap"
+      ]
+     },
+     "5": {
+      "items": [
+       "spell_dash"
+      ]
+     },
+     "6": {
+      "items": [
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "7": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    }
+   },
+   "class_prophet": {
+    "modern": {
+     "0": {
+      "items": [
+       "spear_bone"
+      ]
+     },
+     "1": {
+      "items": [
+       "sacrificial_dagger"
+      ]
+     },
+     "2": {
+      "items": [
+       "cross_antilich"
+      ]
+     },
+     "3": {
+      "items": [
+       "spellbook_healing"
+      ]
+     },
+     "4": {
+      "items": [
+       "spellbook_ultrahealing"
+      ]
+     },
+     "5": {
+      "items": [
+       "spellbook_detect_food"
+      ]
+     },
+     "6": {
+      "items": [
+       "spell_dash",
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "7": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "8": {
+      "items": [
+       "tool_candle"
+      ]
+     },
+     "9": {
+      "items": []
+     }
+    },
+    "classic": {
+     "0": {
+      "items": [
+       "spear_bone"
+      ]
+     },
+     "1": {
+      "items": [
+       "tool_candle"
+      ]
+     },
+     "2": {
+      "items": [
+       "cross_antilich"
+      ]
+     },
+     "3": {
+      "items": [
+       "sacrificial_dagger"
+      ]
+     },
+     "4": {
+      "items": [
+       "spell_dash"
+      ]
+     },
+     "5": {
+      "items": [
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "6": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "7": {
+      "items": [
+       "spellbook_healing"
+      ]
+     },
+     "8": {
+      "items": [
+       "spellbook_detect_food"
+      ]
+     },
+     "9": {
+      "items": [
+       "spellbook_ultrahealing"
+      ]
+     }
+    }
+   },
+   "class_tourist": {
+    "modern": {
+     "0": {
+      "items": [
+       "bronze_axe",
+       "bronze_mace",
+       "bronze_sword",
+       "quarterstaff",
+       "sling",
+       "stone_axe",
+       "wood_hammer",
+       "machete",
+       "spear_bone",
+       "makeshift_bow",
+       "iron_axe",
+       "iron_mace",
+       "iron_spear",
+       "iron_sword",
+       "shortbow",
+       "steel_axe",
+       "steel_mace",
+       "steel_sword",
+       "steel_halberd",
+       "longbow",
+       "crossbow",
+       "crystal_battleaxe",
+       "crystal_mace",
+       "crystal_sword",
+       "crystal_spear",
+       "compound_bow",
+       "heavy_crossbow",
+       "executioner_axe",
+       "granite_maul",
+       "rapier",
+       "trident",
+       "cannon"
+      ]
+     },
+     "1": {
+      "items": [
+       "magicstaff_bleed",
+       "magicstaff_charm",
+       "magicstaff_cold",
+       "magicstaff_digging",
+       "magicstaff_fire",
+       "magicstaff_light",
+       "magicstaff_lightning",
+       "magicstaff_locking",
+       "magicstaff_magicmissile",
+       "magicstaff_opening",
+       "magicstaff_poison",
+       "magicstaff_sleep",
+       "magicstaff_slow",
+       "magicstaff_stoneblood",
+       "gem_luck",
+       "gem_rock",
+       "bronze_tomahawk",
+       "iron_dagger",
+       "steel_chakram",
+       "crystal_shuriken"
+      ]
+     },
+     "2": {
+      "items": [
+       "bronze_shield",
+       "wooden_shield",
+       "anti_bleed_shield",
+       "anti_charm_shield",
+       "anti_sleep_shield",
+       "iron_shield",
+       "steel_shield",
+       "steel_shield_resistance",
+       "tool_torch",
+       "tool_candle",
+       "tool_candle_timeless",
+       "tool_lantern",
+       "tool_crystalshard",
+       "tool_greentorch",
+       "mirror_shield"
+      ]
+     },
+     "3": {
+      "items": [
+       "scroll_blank",
+       "enchanted_feather",
+       "scroll_charging",
+       "scroll_conjurearrow",
+       "scroll_destroyarmor",
+       "scroll_enchantarmor",
+       "scroll_enchantweapon",
+       "scroll_fire",
+       "scroll_food",
+       "scroll_identify",
+       "scroll_light",
+       "scroll_magicmapping",
+       "scroll_mail",
+       "scroll_removecurse",
+       "scroll_repair",
+       "scroll_summon",
+       "scroll_teleportation",
+       "tool_alembic",
+       "tool_tinkering_kit",
+       "tool_beartrap",
+       "tool_lockpick",
+       "tool_towel",
+       "tool_pickaxe",
+       "spellbook_acid_spray",
+       "spellbook_bleed",
+       "spellbook_cold",
+       "spellbook_confuse",
+       "spellbook_cureailment",
+       "spellbook_dig",
+       "spellbook_extrahealing",
+       "spellbook_fireball",
+       "spellbook_healing",
+       "spellbook_invisibility",
+       "spellbook_levitation",
+       "spellbook_lightning",
+       "spellbook_light",
+       "spellbook_poison",
+       "spellbook_sleep",
+       "spellbook_slow",
+       "spellbook_speed",
+       "spellbook_stoneblood",
+       "spellbook_teleportation"
+      ]
+     },
+     "4": {
+      "items": []
+     },
+     "5": {
+      "items": []
+     },
+     "6": {
+      "items": [
+       "spell_dash",
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "7": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    },
+    "classic": {
+     "0": {
+      "items": [
+       "bronze_axe",
+       "bronze_mace",
+       "bronze_sword",
+       "quarterstaff",
+       "sling",
+       "stone_axe",
+       "wood_hammer",
+       "machete",
+       "spear_bone",
+       "makeshift_bow",
+       "iron_axe",
+       "iron_mace",
+       "iron_spear",
+       "iron_sword",
+       "shortbow",
+       "steel_axe",
+       "steel_mace",
+       "steel_sword",
+       "steel_halberd",
+       "longbow",
+       "crossbow",
+       "crystal_battleaxe",
+       "crystal_mace",
+       "crystal_sword",
+       "crystal_spear",
+       "compound_bow",
+       "heavy_crossbow",
+       "executioner_axe",
+       "granite_maul",
+       "rapier",
+       "trident",
+       "cannon"
+      ]
+     },
+     "1": {
+      "items": [
+       "magicstaff_bleed",
+       "magicstaff_charm",
+       "magicstaff_cold",
+       "magicstaff_digging",
+       "magicstaff_fire",
+       "magicstaff_light",
+       "magicstaff_lightning",
+       "magicstaff_locking",
+       "magicstaff_magicmissile",
+       "magicstaff_opening",
+       "magicstaff_poison",
+       "magicstaff_sleep",
+       "magicstaff_slow",
+       "magicstaff_stoneblood",
+       "gem_luck",
+       "gem_rock",
+       "bronze_tomahawk",
+       "iron_dagger",
+       "steel_chakram",
+       "crystal_shuriken"
+      ]
+     },
+     "2": {
+      "items": [
+       "bronze_shield",
+       "wooden_shield",
+       "anti_bleed_shield",
+       "anti_charm_shield",
+       "anti_sleep_shield",
+       "iron_shield",
+       "steel_shield",
+       "steel_shield_resistance",
+       "tool_torch",
+       "tool_candle",
+       "tool_candle_timeless",
+       "tool_lantern",
+       "tool_crystalshard",
+       "tool_greentorch",
+       "mirror_shield"
+      ]
+     },
+     "3": {
+      "items": []
+     },
+     "4": {
+      "items": []
+     },
+     "5": {
+      "items": [
+       "spell_dash"
+      ]
+     },
+     "6": {
+      "items": [
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "7": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": [
+       "scroll_blank",
+       "enchanted_feather",
+       "scroll_charging",
+       "scroll_conjurearrow",
+       "scroll_destroyarmor",
+       "scroll_enchantarmor",
+       "scroll_enchantweapon",
+       "scroll_fire",
+       "scroll_food",
+       "scroll_identify",
+       "scroll_light",
+       "scroll_magicmapping",
+       "scroll_mail",
+       "scroll_removecurse",
+       "scroll_repair",
+       "scroll_summon",
+       "scroll_teleportation",
+       "tool_alembic",
+       "tool_tinkering_kit",
+       "tool_beartrap",
+       "tool_lockpick",
+       "tool_towel",
+       "tool_pickaxe",
+       "spellbook_acid_spray",
+       "spellbook_bleed",
+       "spellbook_cold",
+       "spellbook_confuse",
+       "spellbook_cureailment",
+       "spellbook_dig",
+       "spellbook_extrahealing",
+       "spellbook_fireball",
+       "spellbook_healing",
+       "spellbook_invisibility",
+       "spellbook_levitation",
+       "spellbook_lightning",
+       "spellbook_light",
+       "spellbook_poison",
+       "spellbook_sleep",
+       "spellbook_slow",
+       "spellbook_speed",
+       "spellbook_stoneblood",
+       "spellbook_teleportation"
+      ]
+     }
+    }
+   },
+   "class_lunatic": {
+    "modern": {
+     "0": {
+      "items": [
+       "wood_hammer"
+      ]
+     },
+     "1": {
+      "items": []
+     },
+     "2": {
+      "items": [
+       "potion_water"
+      ]
+     },
+     "3": {
+      "items": [
+       "tool_unihorn"
+      ]
+     },
+     "4": {
+      "items": [
+       "tool_greentorch"
+      ]
+     },
+     "5": {
+      "items": []
+     },
+     "6": {
+      "items": [
+       "spell_dash",
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "7": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    },
+    "classic": {
+     "0": {
+      "items": [
+       "wood_hammer"
+      ]
+     },
+     "1": {
+      "items": [
+       "potion_water"
+      ]
+     },
+     "2": {
+      "items": [
+       "tool_greentorch"
+      ]
+     },
+     "3": {
+      "items": []
+     },
+     "4": {
+      "items": [
+       "tool_unihorn"
+      ]
+     },
+     "5": {
+      "items": [
+       "spell_dash"
+      ]
+     },
+     "6": {
+      "items": [
+       "spell_acid_spray",
+       "spell_bleed",
+       "spell_teleportation",
+       "spell_shrub",
+       "spell_mushroom"
+      ]
+     },
+     "7": {
+      "items": [
+       "spell_levitation",
+       "spell_flutter",
+       "spell_self_polymorph",
+       "spell_shadow_tag",
+       "spell_salvage",
+       "spell_thorns",
+       "spell_spores",
+       "spell_deface",
+       "spell_breathe_fire",
+       "spell_forge_jewel"
+      ]
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    }
+   }
+  }
+ },
+ "data/entity_data.json": {
+  "entities": {
+   "collider_dmg_types": {
+    "11": {
+     "random_gen_pool": {
+      "The Burg": 5,
+      "The Farm": 5,
+      "Ant Nest": 10,
+      "Chamber of Worms": 5
+     },
+     "events": {
+      "The Burg": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "The Farm": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "Ant Nest": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "Chamber of Worms": {
+       "summon": [
+        "slime"
+       ]
+      }
+     }
+    },
+    "12": {
+     "random_gen_pool": {
+      "The Burg": 10,
+      "The Farm": 10,
+      "Ant Nest": 10,
+      "Chamber of Worms": 10
+     },
+     "events": {
+      "The Burg": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "The Farm": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "Ant Nest": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "Chamber of Worms": {
+       "summon": [
+        "slime"
+       ]
+      }
+     }
+    },
+    "13": {
+     "random_gen_pool": {
+      "The Catacombs": 2
+     },
+     "events": {
+      "The Catacombs": {
+       "summon": [
+        "bat",
+        "vampire"
+       ]
+      }
+     }
+    },
+    "16": {
+     "random_gen_pool": {
+      "The Catacombs": 10
+     },
+     "events": {
+      "The Catacombs": {
+       "summon": [
+        "bat"
+       ]
+      }
+     }
+    },
+    "17": {
+     "random_gen_pool": {
+      "The Tundra": 10
+     },
+     "events": {
+      "The Tundra": {
+       "summon": [
+        "scorpion",
+        "scarab",
+        "ghoul"
+       ]
+      }
+     }
+    },
+    "19": {
+     "random_gen_pool": {
+      "The Tundra": 10
+     },
+     "events": {
+      "The Tundra": {
+       "summon": [
+        "slime"
+       ]
+      }
+     }
+    },
+    "20": {
+     "random_gen_pool": {
+      "The Tundra": 10
+     },
+     "events": {
+      "The Tundra": {
+       "summon": [
+        "slime",
+        "scorpion",
+        "scarab"
+       ]
+      }
+     }
+    },
+    "21": {
+     "random_gen_pool": {
+      "The Tundra": 10
+     },
+     "events": {
+      "The Tundra": {
+       "summon": [
+        "slime",
+        "scorpion",
+        "scarab"
+       ]
+      }
+     }
+    },
+    "22": {
+     "random_gen_pool": {
+      "The Catacombs": 10
+     },
+     "events": {
+      "The Catacombs": {
+       "summon": [
+        "bat"
+       ]
+      }
+     }
+    },
+    "23": {
+     "random_gen_pool": {
+      "The Catacombs": 10
+     },
+     "events": {
+      "The Catacombs": {
+       "summon": [
+        "bat"
+       ]
+      }
+     }
+    },
+    "24": {
+     "random_gen_pool": {
+      "The Catacombs": 10
+     },
+     "events": {
+      "The Catacombs": {
+       "summon": [
+        "bat"
+       ]
+      }
+     }
+    },
+    "25": {
+     "random_gen_pool": {
+      "The Burg": 10,
+      "The Catacombs": 10,
+      "The Farm": 10,
+      "Ant Nest": 10,
+      "Chamber of Worms": 10
+     },
+     "events": {
+      "The Burg": {
+       "summon": [
+        "bat"
+       ]
+      },
+      "The Catacombs": {
+       "summon": [
+        "bat"
+       ]
+      },
+      "The Farm": {
+       "summon": [
+        "bat"
+       ]
+      },
+      "Ant Nest": {
+       "summon": [
+        "bat"
+       ]
+      },
+      "Chamber of Worms": {
+       "summon": [
+        "bat"
+       ]
+      }
+     }
+    },
+    "26": {
+     "random_gen_pool": {
+      "The Burg": 2,
+      "The Catacombs": 10,
+      "The Farm": 2,
+      "Ant Nest": 2,
+      "Chamber of Worms": 2
+     },
+     "events": {
+      "The Burg": {
+       "summon": [
+        "goblin"
+       ]
+      },
+      "The Catacombs": {
+       "summon": [
+        "gnome"
+       ]
+      },
+      "The Farm": {
+       "summon": [
+        "goblin"
+       ]
+      },
+      "Ant Nest": {
+       "summon": [
+        "goblin"
+       ]
+      },
+      "Chamber of Worms": {
+       "summon": [
+        "goblin"
+       ]
+      }
+     }
+    },
+    "27": {
+     "random_gen_pool": {
+      "The Abyss": 10
+     }
+    },
+    "28": {
+     "random_gen_pool": {
+      "The Abyss": 10
+     },
+     "events": {
+      "The Abyss": {
+       "summon": [
+        "slime"
+       ]
+      }
+     }
+    },
+    "29": {
+     "random_gen_pool": {
+      "The Abyss": 10
+     },
+     "events": {
+      "The Abyss": {
+       "summon": [
+        "slime"
+       ]
+      }
+     }
+    },
+    "30": {
+     "random_gen_pool": {
+      "The Abyss": 10
+     },
+     "events": {
+      "The Abyss": {
+       "summon": [
+        "human",
+        "ghoul",
+        "incubus",
+        "incubus"
+       ]
+      }
+     }
+    },
+    "32": {
+     "random_gen_pool": {
+      "The Factory": 2
+     },
+     "events": {
+      "The Factory": {
+       "summon": [
+        "automaton",
+        "slime"
+       ]
+      }
+     }
+    },
+    "34": {
+     "random_gen_pool": {
+      "The Factory": 10
+     },
+     "events": {
+      "The Factory": {
+       "summon": [
+        "bat",
+        "slime"
+       ]
+      }
+     }
+    },
+    "35": {
+     "random_gen_pool": {
+      "The Factory": 10
+     },
+     "events": {
+      "The Factory": {
+       "summon": [
+        "slime"
+       ]
+      }
+     }
+    },
+    "36": {
+     "random_gen_pool": {
+      "The Factory": 10
+     },
+     "events": {
+      "The Factory": {
+       "summon": [
+        "slime",
+        "bat"
+       ]
+      }
+     }
+    },
+    "37": {
+     "random_gen_pool": {
+      "The Catacombs": 10
+     },
+     "events": {
+      "The Catacombs": {
+       "summon": [
+        "bat"
+       ]
+      }
+     }
+    },
+    "38": {
+     "random_gen_pool": {
+      "The Catacombs": 10
+     },
+     "events": {
+      "The Catacombs": {
+       "summon": [
+        "slime",
+        "bat"
+       ]
+      }
+     }
+    },
+    "39": {
+     "random_gen_pool": {
+      "The Burg": 10,
+      "The Farm": 10,
+      "Ant Nest": 10,
+      "Chamber of Worms": 10
+     },
+     "events": {
+      "The Burg": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "The Farm": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "Ant Nest": {
+       "summon": [
+        "slime"
+       ]
+      },
+      "Chamber of Worms": {
+       "summon": [
+        "slime"
+       ]
+      }
+     }
+    },
+    "42": {
+     "random_gen_pool": {
+      "The Burg": 10,
+      "The Farm": 10,
+      "Ant Nest": 10,
+      "Chamber of Worms": 10
+     },
+     "events": {
+      "The Burg": {
+       "summon": [
+        "slime",
+        "bat"
+       ]
+      },
+      "The Farm": {
+       "summon": [
+        "slime",
+        "bat"
+       ]
+      },
+      "Ant Nest": {
+       "summon": [
+        "slime",
+        "bat"
+       ]
+      },
+      "Chamber of Worms": {
+       "summon": [
+        "slime",
+        "bat"
+       ]
+      }
+     }
+    }
+   }
+  }
+ },
+ "data/monster_data.json": {
+  "monsters": {
+   "cockroach": {
+    "default": {
+     "icon": "basic/Icon_Rat_00.png"
+    },
+    "cockroach body": {
+     "icon": "basic/Icon_Rat_00.png",
+     "models": [
+      2415,
+      2416
+     ]
+    }
+   },
+   "burgguard": {
+    "default": {
+     "icon": "basic/Icon_GoblinM_00.png"
+    },
+    "burgguard body": {
+     "icon": "basic/Icon_GoblinM_00.png",
+     "models": [
+      2462
+     ]
+    }
+   },
+   "gargoyle": {
+    "default": {
+     "icon": "basic/Icon_Cockatrice_00.png"
+    },
+    "gargoyle body": {
+     "icon": "basic/Icon_Cockatrice_00.png",
+     "models": [
+      2470
+     ]
+    }
+   },
+   "matilda": {
+    "default": {
+     "icon": "basic/Icon_Spider_00.png"
+    },
+    "matilda body": {
+     "icon": "basic/Icon_Spider_00.png",
+     "models": [
+      2478
+     ]
+    }
+   },
+   "cryorune": {
+    "default": {
+     "icon": "basic/Icon_Rat_00.png"
+    },
+    "cryorune body": {
+     "icon": "basic/Icon_Rat_00.png",
+     "models": [
+      2505,
+      2506,
+      2507
+     ]
+    }
+   },
+   "yeti": {
+    "default": {
+     "icon": "basic/Icon_Troll_00.png"
+    },
+    "yeti body": {
+     "icon": "basic/Icon_Troll_00.png",
+     "models": [
+      2508
+     ]
+    }
+   },
+   "icedemon": {
+    "default": {
+     "icon": "basic/Icon_Demon_00.png"
+    },
+    "icedemon body": {
+     "icon": "basic/Icon_Demon_00.png",
+     "models": [
+      2514
+     ]
+    }
+   },
+   "eyeball": {
+    "default": {
+     "icon": "basic/Icon_Rat_00.png"
+    },
+    "eyeball body": {
+     "icon": "basic/Icon_Rat_00.png",
+     "models": [
+      2521,
+      2522
+     ]
+    }
+   },
+   "fleshling": {
+    "default": {
+     "icon": "basic/Icon_Gnome_00.png"
+    },
+    "fleshling body": {
+     "icon": "basic/Icon_Gnome_00.png",
+     "models": [
+      2523
+     ]
+    }
+   },
+   "abomination": {
+    "default": {
+     "icon": ""
+    },
+    "abomination body": {
+     "icon": "",
+     "models": [
+      2531
+     ]
+    }
+   },
+   "cholorosh": {
+    "default": {
+     "icon": "basic/Icon_GoatmanM_00.png"
+    },
+    "cholorosh body": {
+     "icon": "basic/Icon_GoatmanM_00.png",
+     "models": [
+      2539
+     ]
+    }
+   },
+   "lichfallen": {
+    "default": {
+     "icon": ""
+    },
+    "lichfallen body": {
+     "icon": "",
+     "models": [
+      2548
+     ]
+    }
+   },
+   "ant": {
+    "default": {
+     "icon": "basic/Icon_Rat_00.png"
+    },
+    "ant body": {
+     "icon": "basic/Icon_Rat_00.png",
+     "models": [
+      2741,
+      2742
+     ]
+    }
+   },
+   "dustdevil": {
+    "default": {
+     "icon": "basic/Icon_Kobold_00.png"
+    },
+    "dustdevil body": {
+     "icon": "basic/Icon_Kobold_00.png",
+     "models": [
+      2743
+     ]
+    }
+   },
+   "parasite": {
+    "default": {
+     "icon": "basic/Icon_SlimeGreenC_00.png"
+    },
+    "parasite body": {
+     "icon": "basic/Icon_SlimeGreenC_00.png",
+     "models": [
+      2751,
+      2752
+     ]
+    }
+   },
+   "metallicbeast": {
+    "default": {
+     "icon": "basic/Icon_Demon_00.png"
+    },
+    "metallicbeast body": {
+     "icon": "basic/Icon_Demon_00.png",
+     "models": [
+      2753
+     ]
+    }
+   },
+   "sku-lit": {
+    "default": {
+     "icon": "basic/Icon_Rat_00.png"
+    },
+    "sku-lit body": {
+     "icon": "basic/Icon_Rat_00.png",
+     "models": [
+      2760,
+      2761,
+      2762
+     ]
+    }
+   },
+   "ran-gic": {
+    "default": {
+     "icon": "basic/Icon_Rat_00.png"
+    },
+    "ran-gic body": {
+     "icon": "basic/Icon_Rat_00.png",
+     "models": [
+      2763,
+      2764
+     ]
+    }
+   },
+   "wan-rit": {
+    "default": {
+     "icon": "basic/Icon_Rat_00.png"
+    },
+    "wan-rit body": {
+     "icon": "basic/Icon_Rat_00.png",
+     "models": [
+      2765,
+      2766,
+      2767,
+      2768
+     ]
+    }
+   },
+   "clonefallen": {
+    "default": {
+     "icon": ""
+    },
+    "clonefallen body": {
+     "icon": "",
+     "models": [
+      2771
+     ]
+    }
+   }
+  }
+ },
+ "items/items.json": {
+  "items": {
+   "spell_item": {
+    "item_images": [
+     "items/images/null.png",
+     "items/images/spells/forcebolt.png",
+     "items/images/spells/magicmissile.png",
+     "items/images/spells/cold.png",
+     "items/images/spells/fireball.png",
+     "items/images/spells/lightning.png",
+     "items/images/spells/removecurse.png",
+     "items/images/spells/light.png",
+     "items/images/spells/identify.png",
+     "items/images/spells/magicmapping.png",
+     "items/images/spells/sleep.png",
+     "items/images/spells/confuse.png",
+     "items/images/spells/slow.png",
+     "items/images/spells/opening.png",
+     "items/images/spells/locking.png",
+     "items/images/spells/levitation.png",
+     "items/images/spells/invisible.png",
+     "items/images/spells/teleport.png",
+     "items/images/spells/healing.png",
+     "items/images/spells/extrahealing.png",
+     "items/images/spells/cureailment.png",
+     "items/images/spells/dig.png",
+     "items/images/spells/summon.png",
+     "items/images/spells/stoneblood.png",
+     "items/images/spells/bleed.png",
+     "items/images/spells/dominate.png",
+     "items/images/spells/reflect_magic.png",
+     "items/images/spells/acidspray.png",
+     "items/images/spells/stealweapon.png",
+     "items/images/spells/slow.png",
+     "items/images/spells/bloodlust.png",
+     "items/images/spells/charm.png",
+     "items/images/spells/trueform.png",
+     "items/images/spells/ratform.png",
+     "items/images/spells/spiderform.png",
+     "items/images/spells/trollform.png",
+     "items/images/spells/impform.png",
+     "items/images/spells/web.png",
+     "items/images/spells/poison.png",
+     "items/images/spells/speed.png",
+     "items/images/spells/terror.png",
+     "items/images/spells/powerstrike.png",
+     "items/images/spells/sensefood.png",
+     "items/images/spells/weaken.png",
+     "items/images/spells/amplify.png",
+     "items/images/spells/arcanemark.png",
+     "items/images/spells/teleport_other.png",
+     "items/images/spells/innerdemon.png",
+     "items/images/spells/trollsblood.png",
+     "items/images/spells/salvage.png",
+     "items/images/spells/flutter.png",
+     "items/images/spells/buffet.png",
+     "items/images/spells/polymorph.png",
+     "items/images/spells/crabform.png",
+     "items/images/spells/crab_web.png",
+     "items/images/spells/ghost_chill.png",
+     "items/images/spells/acidspray.png",
+     "items/images/spells/cold.png",
+     "items/images/spells/fireball.png",
+     "items/images/spells/arcanemark.png",
+     "items/images/spells/web.png",
+     "items/images/null.png",
+     "items/images/null.png",
+     "items/images/null.png",
+     "items/images/null.png",
+     "items/images/null.png",
+     "items/images/spells/meteor.png",
+     "items/images/null.png",
+     "items/images/spells/ice_wave.png",
+     "items/images/spells/good_berries.png",
+     "items/images/spells/battle_guard.png",
+     "items/images/spells/spell_guard.png",
+     "items/images/spells/missile_guard.png",
+     "items/images/spells/nimbleness.png",
+     "items/images/spells/greater_might.png",
+     "items/images/spells/counsel.png",
+     "items/images/spells/sturdiness.png",
+     "items/images/spells/bless_food.png",
+     "items/images/spells/pinpoint.png",
+     "items/images/spells/donation.png",
+     "items/images/spells/scry_allies.png",
+     "items/images/spells/scry_monuments.png",
+     "items/images/spells/scry_traps.png",
+     "items/images/spells/scry_treasures.png",
+     "items/images/spells/penance.png",
+     "items/images/spells/call_allies.png",
+     "items/images/spells/sacred_path.png",
+     "items/images/spells/manifest_destiny.png",
+     "items/images/spells/detect_monster.png",
+     "items/images/spells/detect_monster.png",
+     "items/images/spells/turn_undead.png",
+     "items/images/spells/minor_heal_other.png",
+     "items/images/spells/blood_ward.png",
+     "items/images/spells/true_blood.png",
+     "items/images/spells/divine_zeal.png",
+     "items/images/spells/alter_instrument.png",
+     "items/images/spells/maximize.png",
+     "items/images/spells/minimize.png",
+     "items/images/spells/teleport.png",
+     "items/images/spells/incoherence.png",
+     "items/images/spells/overcharge.png",
+     "items/images/spells/envenom.png",
+     "items/images/spells/psychic_spear.png",
+     "items/images/spells/defy_flesh.png",
+     "items/images/spells/grease.png",
+     "items/images/spells/blood_waves.png",
+     "items/images/spells/booby_trap.png",
+     "items/images/spells/command.png",
+     "items/images/spells/metallurgy.png",
+     "items/images/spells/geomancy.png",
+     "items/images/spells/forge_key.png",
+     "items/images/spells/forge_jewel.png",
+     "items/images/spells/enhance_weapon.png",
+     "items/images/spells/alter_weapon.png",
+     "items/images/spells/alter_ammo.png",
+     "items/images/spells/void_chest.png",
+     "items/images/spells/puncture_void.png",
+     "items/images/spells/lead_bolt.png",
+     "items/images/spells/mercury_bolt.png",
+     "items/images/spells/numbing_bolt.png",
+     "items/images/spells/delay_pain.png",
+     "items/images/spells/curse_flesh.png",
+     "items/images/spells/revenant_curse.png",
+     "items/images/spells/cowardice.png",
+     "items/images/spells/courage.png",
+     "items/images/spells/seek_ally.png",
+     "items/images/spells/seek_foe.png",
+     "items/images/spells/deep_shade.png",
+     "items/images/spells/shade_bolt.png",
+     "items/images/spells/spirit_weapon.png",
+     "items/images/spells/conjured_weapon.png",
+     "items/images/spells/scapegoat.png",
+     "items/images/spells/wonderlight.png",
+     "items/images/spells/spores.png",
+     "items/images/spells/spore_bomb.png",
+     "items/images/spells/windgate.png",
+     "items/images/spells/windgate.png",
+     "items/images/spells/telekinesis.png",
+     "items/images/spells/kinetic_push.png",
+     "items/images/spells/disarm.png",
+     "items/images/spells/strip.png",
+     "items/images/spells/abundance.png",
+     "items/images/spells/greater_abundance.png",
+     "items/images/spells/preserve.png",
+     "items/images/spells/restore_equipment.png",
+     "items/images/spells/sabotage.png",
+     "items/images/spells/harvest_trap.png",
+     "items/images/spells/mist_form.png",
+     "items/images/spells/hologram.png",
+     "items/images/spells/force_shield.png",
+     "items/images/spells/reflector.png",
+     "items/images/spells/splinter_gear2.png",
+     "items/images/spells/lighten_load.png",
+     "items/images/spells/attract_items.png",
+     "items/images/spells/return.png",
+     "items/images/spells/asborb_magic.png",
+     "items/images/spells/asborb_magic.png",
+     "items/images/spells/deface.png",
+     "items/images/spells/deface.png",
+     "items/images/spells/demesne_door.png",
+     "items/images/spells/tunnel_portal.png",
+     "items/images/spells/null_area.png",
+     "items/images/spells/sphere_of_silence.png",
+     "items/images/spells/forge_scrap.png",
+     "items/images/spells/forge_magicscrap.png",
+     "items/images/spells/fire_sprite.png",
+     "items/images/spells/conjure_fireelemental.png",
+     "items/images/spells/spin.png",
+     "items/images/spells/dizzy.png",
+     "items/images/spells/vandalize.png",
+     "items/images/spells/desecrate.png",
+     "items/images/spells/sanctify_other.png",
+     "items/images/spells/sanctify_water.png",
+     "items/images/spells/cleanse_food.png",
+     "items/images/spells/minstrel_spirit.png",
+     "items/images/spells/flame_cloak.png",
+     "items/images/spells/critical_spell.png",
+     "items/images/spells/magic_well.png",
+     "items/images/spells/flame_shield.png",
+     "items/images/spells/storm_nexus.png",
+     "items/images/spells/disrupt_earth2.png",
+     "items/images/spells/earth_spines.png",
+     "items/images/spells/storm_nexus.png",
+     "items/images/spells/firewall.png",
+     "items/images/spells/lift.png",
+     "items/images/spells/lift.png",
+     "items/images/spells/ignite.png",
+     "items/images/spells/shatter2.png",
+     "items/images/spells/kinetic_field.png",
+     "items/images/spells/ice_block.png",
+     "items/images/spells/meteor_shower.png",
+     "items/images/spells/chronomic_field.png",
+     "items/images/spells/eternals_gaze.png",
+     "items/images/spells/shatter_earth.png",
+     "items/images/spells/earthsprite.png",
+     "items/images/spells/plant.png",
+     "items/images/spells/germinate_mushroom.png",
+     "items/images/spells/spore_bomb.png",
+     "items/images/spells/dust.png",
+     "items/images/spells/plant.png",
+     "items/images/spells/germinate_shrub.png",
+     "items/images/spells/thorns.png",
+     "items/images/spells/bladevines.png",
+     "items/images/spells/plant.png",
+     "items/images/spells/plant.png",
+     "items/images/icon_claim.png",
+     "items/images/icon_rifts.png",
+     "items/images/icon_silence.png",
+     "items/images/icon_vengeance.png",
+     "items/images/icon_suppress.png",
+     "items/images/symbol_peace.png",
+     "items/images/symbol_justice.png",
+     "items/images/symbol_providence.png",
+     "items/images/symbol_purity.png",
+     "items/images/symbol_sanctuary.png",
+     "items/images/scepter.png",
+     "items/images/spells/magicians_armor.png",
+     "items/images/spells/project_spirit.png",
+     "items/images/spells/project_spirit.png",
+     "items/images/spells/breath_attack.png",
+     "items/images/spells/minor_heal_self.png",
+     "items/images/spells/breath_attack.png",
+     "items/images/spells/sigil.png",
+     "items/images/spells/divine_sanctuary.png",
+     "items/images/spells/holy_beam.png",
+     "items/images/spells/deathcoil.png",
+     "items/images/spells/ultrahealing.png"
+    ]
+   },
+   "tool_greentorch": {
+    "item_id": 524,
+    "third_person_model_index": 2411,
+    "first_person_model_index": 2412,
+    "gold_value": 30,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/GreenTorch.png"
+    ],
+    "stats": {
+     "AC": 0,
+     "EFF_LIGHT": 6
+    },
+    "tooltip": {
+     "type": "tooltip_offhand_torch"
+    }
+   },
+   "hat_hood_yellowgreen": {
+    "item_id": 525,
+    "third_person_model_index": 2413,
+    "first_person_model_index": 2413,
+    "gold_value": 50,
+    "weight_value": 10,
+    "item_level": 10,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/HoodYellowGreen.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_hat"
+    }
+   },
+   "cloak_yellowgreen": {
+    "item_id": 526,
+    "third_person_model_index": 2414,
+    "first_person_model_index": 2414,
+    "gold_value": 50,
+    "weight_value": 20,
+    "item_level": 10,
+    "item_category": "ARMOR",
+    "equip_slot": "cloak",
+    "item_images": [
+     "items/images/CloakYellowGreen.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_cloak"
+    }
+   },
+   "abyssal_helm": {
+    "item_id": 527,
+    "third_person_model_index": 2417,
+    "first_person_model_index": 2417,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/AbyssalHelm.png"
+    ],
+    "stats": {
+     "AC": 5
+    },
+    "tooltip": {
+     "type": "tooltip_armor_helm"
+    }
+   },
+   "abyssal_boots": {
+    "item_id": 528,
+    "third_person_model_index": 2418,
+    "first_person_model_index": 2418,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/AbyssalBoots.png"
+    ],
+    "stats": {
+     "AC": 5
+    },
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
+   },
+   "abyssal_knuckles": {
+    "item_id": 529,
+    "third_person_model_index": 2419,
+    "first_person_model_index": 2420,
+    "gold_value": 500,
+    "weight_value": 40,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "gloves",
+    "item_images": [
+     "items/images/AbyssalKnuckles.png"
+    ],
+    "stats": {
+     "AC": 5
+    },
+    "tooltip": {
+     "type": "tooltip_armor_gloves"
+    }
+   },
+   "abyssal_cheastpiece": {
+    "item_id": 530,
+    "third_person_model_index": 2421,
+    "first_person_model_index": 2421,
+    "gold_value": 500,
+    "weight_value": 250,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/AbyssalBreastpiece.png"
+    ],
+    "stats": {
+     "AC": 6
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "abyssal_cloak": {
+    "item_id": 531,
+    "third_person_model_index": 2422,
+    "first_person_model_index": 2422,
+    "gold_value": 500,
+    "weight_value": 0,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "cloak",
+    "item_images": [
+     "items/images/AbyssalCloak.png"
+    ],
+    "stats": {
+     "AC": 0
+    },
+    "tooltip": {
+     "type": "tooltip_armor_cloak"
+    }
+   },
+   "abyssal_sword": {
+    "item_id": 532,
+    "third_person_model_index": 2423,
+    "first_person_model_index": 2424,
+    "gold_value": 500,
+    "weight_value": 45,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/AbyssalSword.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_sword"
+    }
+   },
+   "abyssal_axe": {
+    "item_id": 533,
+    "third_person_model_index": 2425,
+    "first_person_model_index": 2426,
+    "gold_value": 500,
+    "weight_value": 30,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/AbyssalAxe.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_axe"
+    }
+   },
+   "abyssal_mace": {
+    "item_id": 534,
+    "third_person_model_index": 2427,
+    "first_person_model_index": 2428,
+    "gold_value": 500,
+    "weight_value": 40,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/AbyssalMace.png"
+    ],
+    "stats": {
+     "ATK": 0
+    },
+    "tooltip": {
+     "type": "tooltip_mace"
+    }
+   },
+   "abyssal_spear": {
+    "item_id": 535,
+    "third_person_model_index": 2429,
+    "first_person_model_index": 2430,
+    "gold_value": 500,
+    "weight_value": 35,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/AbyssalSpear.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_polearm"
+    }
+   },
+   "abyssal_crossbow": {
+    "item_id": 536,
+    "third_person_model_index": 2431,
+    "first_person_model_index": 2432,
+    "gold_value": 500,
+    "weight_value": 55,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/AbyssalCrossbow.png"
+    ],
+    "stats": {
+     "ATK": 16
+    },
+    "tooltip": {
+     "type": "tooltip_ranged"
+    }
+   },
+   "abyssal_shield": {
+    "item_id": 537,
+    "third_person_model_index": 2433,
+    "first_person_model_index": 2434,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/AbyssalShield.png"
+    ],
+    "stats": {
+     "AC": 6
+    },
+    "tooltip": {
+     "type": "tooltip_armor_shield"
+    }
+   },
+   "abyssal_ring": {
+    "item_id": 538,
+    "third_person_model_index": 2435,
+    "first_person_model_index": 2435,
+    "gold_value": 500,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "RING",
+    "equip_slot": "ring",
+    "item_images": [
+     "items/images/AbyssalRing.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_ring"
+    }
+   },
+   "abyssal_amulet": {
+    "item_id": 539,
+    "third_person_model_index": 2436,
+    "first_person_model_index": 2436,
+    "gold_value": 500,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "AMULET",
+    "equip_slot": "amulet",
+    "item_images": [
+     "items/images/AbyssalAmulet.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_amulet"
+    }
+   },
+   "hat_wizard_slimy": {
+    "item_id": 540,
+    "third_person_model_index": 2437,
+    "first_person_model_index": 2437,
+    "gold_value": 80,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/SlimyWizardHat.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_hat"
+    }
+   },
+   "iron_breastpiece_slimy": {
+    "item_id": 541,
+    "third_person_model_index": 2438,
+    "first_person_model_index": 2438,
+    "gold_value": 150,
+    "weight_value": 300,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/SlimyIronChestpiece.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "cloak_elementalist": {
+    "item_id": 542,
+    "third_person_model_index": 2439,
+    "first_person_model_index": 2439,
+    "gold_value": 260,
+    "weight_value": 5,
+    "item_level": 25,
+    "item_category": "ARMOR",
+    "equip_slot": "cloak",
+    "item_images": [
+     "items/images/Cloak_elementalist.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_cloak"
+    }
+   },
+   "food_cheddarcheesewheel": {
+    "item_id": 543,
+    "third_person_model_index": 2440,
+    "first_person_model_index": 2440,
+    "gold_value": 500,
+    "weight_value": 15,
+    "item_level": -1,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/CheddarCheeseWheel.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "food_banana": {
+    "item_id": 544,
+    "third_person_model_index": 2441,
+    "first_person_model_index": 2441,
+    "gold_value": 5,
+    "weight_value": 2,
+    "item_level": 5,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/Banana.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "food_pizza": {
+    "item_id": 545,
+    "third_person_model_index": 2442,
+    "first_person_model_index": 2442,
+    "gold_value": 100,
+    "weight_value": 2,
+    "item_level": -1,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/Pizza.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "food_salmon": {
+    "item_id": 546,
+    "third_person_model_index": 2443,
+    "first_person_model_index": 2443,
+    "gold_value": 45,
+    "weight_value": 15,
+    "item_level": 13,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/FishSalmon.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "food_hamletdiner": {
+    "item_id": 547,
+    "third_person_model_index": 2444,
+    "first_person_model_index": 2444,
+    "gold_value": 130,
+    "weight_value": 20,
+    "item_level": -1,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/HamletsDiner.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "spellbook_deathcoil": {
+    "item_id": 548,
+    "third_person_model_index": 2461,
+    "first_person_model_index": 2461,
+    "gold_value": 500,
+    "weight_value": 20,
+    "item_level": -1,
+    "item_category": "SPELLBOOK",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/SpellbookDeathcoil.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_spellbook"
+    }
+   },
+   "spear_bone": {
+    "item_id": 549,
+    "third_person_model_index": 2482,
+    "first_person_model_index": 2483,
+    "gold_value": 70,
+    "weight_value": 30,
+    "item_level": 7,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/BoneSpear.png"
+    ],
+    "stats": {
+     "ATK": 4
+    },
+    "tooltip": {
+     "type": "tooltip_polearm"
+    }
+   },
+   "symbol_rage": {
+    "item_id": 550,
+    "third_person_model_index": 2484,
+    "first_person_model_index": 2484,
+    "gold_value": 1,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/SymbolRage.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_tool_mirror"
+    }
+   },
+   "symbol_cruelty": {
+    "item_id": 551,
+    "third_person_model_index": 2485,
+    "first_person_model_index": 2485,
+    "gold_value": 1,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/SymbolCruelty.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_tool_mirror"
+    }
+   },
+   "symbol_hatred": {
+    "item_id": 552,
+    "third_person_model_index": 2486,
+    "first_person_model_index": 2486,
+    "gold_value": 1,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/SymbolHatred.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_tool_mirror"
+    }
+   },
+   "ice_gloves": {
+    "item_id": 553,
+    "third_person_model_index": 2551,
+    "first_person_model_index": 2552,
+    "gold_value": 120,
+    "weight_value": 25,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "gloves",
+    "item_images": [
+     "items/images/IceGloves.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_gloves"
+    }
+   },
+   "boots_lightness": {
+    "item_id": 554,
+    "third_person_model_index": 2561,
+    "first_person_model_index": 2561,
+    "gold_value": 100,
+    "weight_value": -50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/BootsLightness.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
+   },
+   "boots_super_lightness": {
+    "item_id": 555,
+    "third_person_model_index": 2561,
+    "first_person_model_index": 2561,
+    "gold_value": 200,
+    "weight_value": -100,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/BootsLightness.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
+   },
+   "cloak_melting": {
+    "item_id": 556,
+    "third_person_model_index": 2566,
+    "first_person_model_index": 2566,
+    "gold_value": 130,
+    "weight_value": 20,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "cloak",
+    "item_images": [
+     "items/images/MeltingCloak.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_cloak"
+    }
+   },
+   "ring_randomness": {
+    "item_id": 557,
+    "third_person_model_index": 2567,
+    "first_person_model_index": 2567,
+    "gold_value": 200,
+    "weight_value": 3,
+    "item_level": -1,
+    "item_category": "RING",
+    "equip_slot": "ring",
+    "item_images": [
+     "items/images/Ring_Randomness.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_ring"
+    }
+   },
+   "food_anglerfish": {
+    "item_id": 558,
+    "third_person_model_index": 2568,
+    "first_person_model_index": 2568,
+    "gold_value": 60,
+    "weight_value": 28,
+    "item_level": 40,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/Fish_AnglerFish.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "food_tentaclepie": {
+    "item_id": 559,
+    "third_person_model_index": 2569,
+    "first_person_model_index": 2569,
+    "gold_value": 10,
+    "weight_value": 10,
+    "item_level": 58,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/TentaclePie.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "tool_unihorn": {
+    "item_id": 560,
+    "third_person_model_index": 2570,
+    "first_person_model_index": 2570,
+    "gold_value": 30,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/Unicorn_Horn.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_tool_towel"
+    }
+   },
+   "abyssal_mask": {
+    "item_id": 561,
+    "third_person_model_index": 2571,
+    "first_person_model_index": 2571,
+    "gold_value": 500,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mask",
+    "item_images": [
+     "items/images/MirageMask.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_mask"
+    }
+   },
+   "executioner_axe": {
+    "item_id": 562,
+    "third_person_model_index": 2572,
+    "first_person_model_index": 2573,
+    "gold_value": 150,
+    "weight_value": 50,
+    "item_level": 45,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/ExecutionerAxe.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_axe"
+    }
+   },
+   "granite_maul": {
+    "item_id": 563,
+    "third_person_model_index": 2574,
+    "first_person_model_index": 2575,
+    "gold_value": 150,
+    "weight_value": 50,
+    "item_level": 45,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/GraniteMaul.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_mace"
+    }
+   },
+   "trident": {
+    "item_id": 564,
+    "third_person_model_index": 2576,
+    "first_person_model_index": 2577,
+    "gold_value": 150,
+    "weight_value": 50,
+    "item_level": 45,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Trident.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_polearm"
+    }
+   },
+   "cannon": {
+    "item_id": 565,
+    "third_person_model_index": 2580,
+    "first_person_model_index": 2581,
+    "gold_value": 150,
+    "weight_value": 50,
+    "item_level": 45,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Cannon.png"
+    ],
+    "stats": {
+     "ATK": 17
+    },
+    "tooltip": {
+     "type": "tooltip_ranged"
+    }
+   },
+   "cannon_boulder": {
+    "item_id": 566,
+    "third_person_model_index": 2580,
+    "first_person_model_index": 2581,
+    "gold_value": 1500,
+    "weight_value": 150,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Cannon.png"
+    ],
+    "stats": {
+     "ATK": 75
+    },
+    "tooltip": {
+     "type": "tooltip_ranged"
+    }
+   },
+   "necro_shield": {
+    "item_id": 567,
+    "third_person_model_index": 2583,
+    "first_person_model_index": 2584,
+    "gold_value": 110,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/NecroShield.png"
+    ],
+    "stats": {
+     "AC": 5
+    },
+    "tooltip": {
+     "type": "tooltip_armor_shield"
+    }
+   },
+   "makeshift_bow": {
+    "item_id": 568,
+    "third_person_model_index": 2590,
+    "first_person_model_index": 2591,
+    "gold_value": 70,
+    "weight_value": 30,
+    "item_level": 7,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Makeshiftbow.png"
+    ],
+    "stats": {
+     "ATK": 6
+    },
+    "tooltip": {
+     "type": "tooltip_ranged"
+    }
+   },
+   "wood_hammer": {
+    "item_id": 569,
+    "third_person_model_index": 2593,
+    "first_person_model_index": 2594,
+    "gold_value": 70,
+    "weight_value": 30,
+    "item_level": 7,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/WoodenWarhammer.png"
+    ],
+    "stats": {
+     "ATK": 4
+    },
+    "tooltip": {
+     "type": "tooltip_mace"
+    }
+   },
+   "machete": {
+    "item_id": 570,
+    "third_person_model_index": 2595,
+    "first_person_model_index": 2596,
+    "gold_value": 70,
+    "weight_value": 30,
+    "item_level": 7,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Machete.png"
+    ],
+    "stats": {
+     "ATK": 4
+    },
+    "tooltip": {
+     "type": "tooltip_sword"
+    }
+   },
+   "stone_axe": {
+    "item_id": 571,
+    "third_person_model_index": 2597,
+    "first_person_model_index": 2598,
+    "gold_value": 70,
+    "weight_value": 30,
+    "item_level": 7,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/StoneAxe.png"
+    ],
+    "stats": {
+     "ATK": 4
+    },
+    "tooltip": {
+     "type": "tooltip_axe"
+    }
+   },
+   "inquisitor_ring": {
+    "item_id": 572,
+    "third_person_model_index": 2601,
+    "first_person_model_index": 2601,
+    "gold_value": 500,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "RING",
+    "equip_slot": "ring",
+    "item_images": [
+     "items/images/Ring_ofAllTrades.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_ring"
+    }
+   },
+   "inquisitor_mask": {
+    "item_id": 573,
+    "third_person_model_index": 2602,
+    "first_person_model_index": 2602,
+    "gold_value": 500,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mask",
+    "item_images": [
+     "items/images/Mask_BaneofTheUndead.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_mask"
+    }
+   },
+   "inquisitor_amulet": {
+    "item_id": 574,
+    "third_person_model_index": 2603,
+    "first_person_model_index": 2603,
+    "gold_value": 500,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "AMULET",
+    "equip_slot": "amulet",
+    "item_images": [
+     "items/images/Amulet_Magusan.png"
+    ],
+    "stats": {
+     "AC": 0
+    },
+    "tooltip": {
+     "type": "tooltip_amulet"
+    }
+   },
+   "inquisitor_lantern": {
+    "item_id": 575,
+    "third_person_model_index": 2604,
+    "first_person_model_index": 2604,
+    "gold_value": 500,
+    "weight_value": 20,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/Lantern_Archangel.png"
+    ],
+    "stats": {
+     "AC": 0,
+     "EFF_LIGHT": 8
+    },
+    "tooltip": {
+     "type": "tooltip_offhand_lantern"
+    }
+   },
+   "inquisitor_helm": {
+    "item_id": 576,
+    "third_person_model_index": 2605,
+    "first_person_model_index": 2605,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/InquisitorHelm.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_helm"
+    }
+   },
+   "inquisitor_boots": {
+    "item_id": 577,
+    "third_person_model_index": 2606,
+    "first_person_model_index": 2606,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/InquisitorBoots.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
+   },
+   "inquisitor_gloves": {
+    "item_id": 578,
+    "third_person_model_index": 2607,
+    "first_person_model_index": 2608,
+    "gold_value": 500,
+    "weight_value": 40,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "gloves",
+    "item_images": [
+     "items/images/InquisitorGloves.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_gloves"
+    }
+   },
+   "inquisitor_breastpiece": {
+    "item_id": 579,
+    "third_person_model_index": 2610,
+    "first_person_model_index": 2610,
+    "gold_value": 500,
+    "weight_value": 300,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/InquisitorBreastpiece.png"
+    ],
+    "stats": {
+     "AC": 4
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "inquisitor_backpack": {
+    "item_id": 580,
+    "third_person_model_index": 2611,
+    "first_person_model_index": 2611,
+    "gold_value": 500,
+    "weight_value": 45,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "cloak",
+    "item_images": [
+     "items/images/InquisitorBackpack.png"
+    ],
+    "stats": {
+     "AC": 0
+    },
+    "tooltip": {
+     "type": "tooltip_armor_cloak"
+    }
+   },
+   "inquisitor_spear": {
+    "item_id": 581,
+    "third_person_model_index": 2612,
+    "first_person_model_index": 2613,
+    "gold_value": 500,
+    "weight_value": 40,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Impaler.png"
+    ],
+    "stats": {
+     "ATK": 8
+    },
+    "tooltip": {
+     "type": "tooltip_polearm"
+    }
+   },
+   "inquisitor_sword": {
+    "item_id": 582,
+    "third_person_model_index": 2614,
+    "first_person_model_index": 2615,
+    "gold_value": 500,
+    "weight_value": 30,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/DimensionalScimitar.png"
+    ],
+    "stats": {
+     "ATK": 8
+    },
+    "tooltip": {
+     "type": "tooltip_sword"
+    }
+   },
+   "inquisitor_axe": {
+    "item_id": 583,
+    "third_person_model_index": 2616,
+    "first_person_model_index": 2617,
+    "gold_value": 500,
+    "weight_value": 35,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Nefarius.png"
+    ],
+    "stats": {
+     "ATK": 15
+    },
+    "tooltip": {
+     "type": "tooltip_axe"
+    }
+   },
+   "inquisitor_hammer": {
+    "item_id": 584,
+    "third_person_model_index": 2618,
+    "first_person_model_index": 2619,
+    "gold_value": 500,
+    "weight_value": 1000,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/ATonHammer.png"
+    ],
+    "stats": {
+     "ATK": 14
+    },
+    "tooltip": {
+     "type": "tooltip_mace"
+    }
+   },
+   "inquisitor_bow": {
+    "item_id": 585,
+    "third_person_model_index": 2620,
+    "first_person_model_index": 2621,
+    "gold_value": 500,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/FairyWing.png"
+    ],
+    "stats": {
+     "ATK": 14
+    },
+    "tooltip": {
+     "type": "tooltip_ranged"
+    }
+   },
+   "mask_googly": {
+    "item_id": 586,
+    "third_person_model_index": 2623,
+    "first_person_model_index": 2623,
+    "gold_value": 1,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mask",
+    "item_images": [
+     "items/images/GooglyEyes.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_mask"
+    }
+   },
+   "mask_grid": {
+    "item_id": 587,
+    "third_person_model_index": 2624,
+    "first_person_model_index": 2624,
+    "gold_value": 50,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mask",
+    "item_images": [
+     "items/images/RustyGrid.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_mask"
+    }
+   },
+   "mask_angry": {
+    "item_id": 588,
+    "third_person_model_index": 2625,
+    "first_person_model_index": 2625,
+    "gold_value": 100,
+    "weight_value": 15,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mask",
+    "item_images": [
+     "items/images/AngryMask.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_mask"
+    }
+   },
+   "mask_eye": {
+    "item_id": 589,
+    "third_person_model_index": 2626,
+    "first_person_model_index": 2626,
+    "gold_value": 40,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mask",
+    "item_images": [
+     "items/images/EyeMask.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_mask"
+    }
+   },
+   "anti_sleep_shield": {
+    "item_id": 590,
+    "third_person_model_index": 2627,
+    "first_person_model_index": 2628,
+    "gold_value": 90,
+    "weight_value": 45,
+    "item_level": 47,
+    "item_category": "ARMOR",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/Shield_Anti-Sleep.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_shield"
+    }
+   },
+   "anti_charm_shield": {
+    "item_id": 591,
+    "third_person_model_index": 2629,
+    "first_person_model_index": 2630,
+    "gold_value": 90,
+    "weight_value": 45,
+    "item_level": 47,
+    "item_category": "ARMOR",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/Shield_Anti-Charm.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_shield"
+    }
+   },
+   "anti_bleed_shield": {
+    "item_id": 592,
+    "third_person_model_index": 2631,
+    "first_person_model_index": 2632,
+    "gold_value": 90,
+    "weight_value": 45,
+    "item_level": 47,
+    "item_category": "ARMOR",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/Shield_Anti-Bleed.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_shield"
+    }
+   },
+   "punching_helm": {
+    "item_id": 593,
+    "third_person_model_index": 2633,
+    "first_person_model_index": 2633,
+    "gold_value": 140,
+    "weight_value": 40,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/HelmOfPunching.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_helm"
+    }
+   },
+   "elementalist_hat": {
+    "item_id": 594,
+    "third_person_model_index": 2634,
+    "first_person_model_index": 2634,
+    "gold_value": 150,
+    "weight_value": 10,
+    "item_level": 47,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/HatElementalist.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_hat"
+    }
+   },
+   "elementalist_doublet": {
+    "item_id": 595,
+    "third_person_model_index": 2635,
+    "first_person_model_index": 2635,
+    "gold_value": 250,
+    "weight_value": 10,
+    "item_level": 47,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/DoubletElementalist.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "lizard_leather_breastpiece": {
+    "item_id": 596,
+    "third_person_model_index": 2636,
+    "first_person_model_index": 2636,
+    "gold_value": 105,
+    "weight_value": 90,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/LizardLeatherBreastpiece.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "lifesteal_knuckles": {
+    "item_id": 597,
+    "third_person_model_index": 2637,
+    "first_person_model_index": 2638,
+    "gold_value": 385,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "gloves",
+    "item_images": [
+     "items/images/LifestealKnuckles.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_gloves"
+    }
+   },
+   "mana_gloves": {
+    "item_id": 598,
+    "third_person_model_index": 2640,
+    "first_person_model_index": 2641,
+    "gold_value": 360,
+    "weight_value": 20,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "gloves",
+    "item_images": [
+     "items/images/ManaGloves.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_gloves"
+    }
+   },
+   "flying_shoes": {
+    "item_id": 599,
+    "third_person_model_index": 2643,
+    "first_person_model_index": 2643,
+    "gold_value": 300,
+    "weight_value": 1,
+    "item_level": 55,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/FlyingShoes.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
+   },
+   "food_tomato": {
+    "item_id": 600,
+    "third_person_model_index": 2644,
+    "first_person_model_index": 2644,
+    "gold_value": 10,
+    "weight_value": 5,
+    "item_level": 10,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/Tomato.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "food_cabbage": {
+    "item_id": 601,
+    "third_person_model_index": 2645,
+    "first_person_model_index": 2645,
+    "gold_value": 15,
+    "weight_value": 5,
+    "item_level": 20,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/Cabbage.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "food_pears": {
+    "item_id": 602,
+    "third_person_model_index": 2646,
+    "first_person_model_index": 2646,
+    "gold_value": 10,
+    "weight_value": 5,
+    "item_level": 15,
+    "item_category": "FOOD",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/Pears.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_food_med"
+    }
+   },
+   "chain_robes": {
+    "item_id": 603,
+    "third_person_model_index": 2647,
+    "first_person_model_index": 2647,
+    "gold_value": 200,
+    "weight_value": 120,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/ChainRobes.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "chain_robes_aqua": {
+    "item_id": 604,
+    "third_person_model_index": 2648,
+    "first_person_model_index": 2648,
+    "gold_value": 210,
+    "weight_value": 120,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/ChainRobesAqua.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "marble_breastpiece": {
+    "item_id": 605,
+    "third_person_model_index": 2649,
+    "first_person_model_index": 2649,
+    "gold_value": 210,
+    "weight_value": 500,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/MarbleBreastpiece.png"
+    ],
+    "stats": {
+     "AC": 4
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "tin_helm": {
+    "item_id": 606,
+    "third_person_model_index": 2650,
+    "first_person_model_index": 2650,
+    "gold_value": 50,
+    "weight_value": 20,
+    "item_level": 0,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/TinHelm.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_helm"
+    }
+   },
+   "tin_breastpiece": {
+    "item_id": 607,
+    "third_person_model_index": 2651,
+    "first_person_model_index": 2651,
+    "gold_value": 100,
+    "weight_value": 150,
+    "item_level": 0,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/TinBreastpiece.png"
+    ],
+    "stats": {
+     "AC": 2
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "tin_gloves": {
+    "item_id": 608,
+    "third_person_model_index": 2652,
+    "first_person_model_index": 2653,
+    "gold_value": 10,
+    "weight_value": 10,
+    "item_level": 0,
+    "item_category": "ARMOR",
+    "equip_slot": "gloves",
+    "item_images": [
+     "items/images/TinGloves.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_gloves"
+    }
+   },
+   "tin_boots": {
+    "item_id": 609,
+    "third_person_model_index": 2655,
+    "first_person_model_index": 2655,
+    "gold_value": 55,
+    "weight_value": 20,
+    "item_level": 0,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/TinBoots.png"
+    ],
+    "stats": {
+     "AC": 1
+    },
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
+   },
+   "tool_candle": {
+    "item_id": 610,
+    "third_person_model_index": 2656,
+    "first_person_model_index": 2657,
+    "gold_value": 30,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/Candle.png"
+    ],
+    "stats": {
+     "AC": 0,
+     "EFF_LIGHT": 6
+    },
+    "tooltip": {
+     "type": "tooltip_offhand_torch"
+    }
+   },
+   "tool_candle_timeless": {
+    "item_id": 611,
+    "third_person_model_index": 2656,
+    "first_person_model_index": 2657,
+    "gold_value": 75,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/Candle.png"
+    ],
+    "stats": {
+     "AC": 0,
+     "EFF_LIGHT": 6
+    },
+    "tooltip": {
+     "type": "tooltip_offhand_torch"
+    }
+   },
+   "lost_ring": {
+    "item_id": 612,
+    "third_person_model_index": 2658,
+    "first_person_model_index": 2658,
+    "gold_value": 500,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "RING",
+    "equip_slot": "ring",
+    "item_images": [
+     "items/images/Ring_Pyre.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_ring"
+    }
+   },
+   "lost_amulet": {
+    "item_id": 613,
+    "third_person_model_index": 2659,
+    "first_person_model_index": 2659,
+    "gold_value": 500,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "AMULET",
+    "equip_slot": "amulet",
+    "item_images": [
+     "items/images/Amulet_AptiveRegeneration.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_amulet"
+    }
+   },
+   "lost_mask": {
+    "item_id": 614,
+    "third_person_model_index": 2660,
+    "first_person_model_index": 2660,
+    "gold_value": 500,
+    "weight_value": 5,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mask",
+    "item_images": [
+     "items/images/Mask_VenomancerMark.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_mask"
+    }
+   },
+   "lost_polearm": {
+    "item_id": 615,
+    "third_person_model_index": 2661,
+    "first_person_model_index": 2662,
+    "gold_value": 500,
+    "weight_value": 30,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Mar-Sin.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_polearm"
+    }
+   },
+   "lost_axe": {
+    "item_id": 616,
+    "third_person_model_index": 2663,
+    "first_person_model_index": 2664,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/TheRam.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_axe"
+    }
+   },
+   "lost_mace": {
+    "item_id": 617,
+    "third_person_model_index": 2665,
+    "first_person_model_index": 2666,
+    "gold_value": 500,
+    "weight_value": 40,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Dracula.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_mace"
+    }
+   },
+   "lost_sword": {
+    "item_id": 618,
+    "third_person_model_index": 2667,
+    "first_person_model_index": 2668,
+    "gold_value": 500,
+    "weight_value": 35,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/ManaburnBlade.png"
+    ],
+    "stats": {
+     "ATK": 9
+    },
+    "tooltip": {
+     "type": "tooltip_sword"
+    }
+   },
+   "lost_bow": {
+    "item_id": 619,
+    "third_person_model_index": 2669,
+    "first_person_model_index": 2670,
+    "gold_value": 500,
+    "weight_value": 25,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/Tuskdren.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_ranged"
+    }
+   },
+   "lost_shield": {
+    "item_id": 620,
+    "third_person_model_index": 2672,
+    "first_person_model_index": 2673,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/LostShield.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_shield"
+    }
+   },
+   "lost_helm": {
+    "item_id": 621,
+    "third_person_model_index": 2674,
+    "first_person_model_index": 2674,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "helm",
+    "item_images": [
+     "items/images/LostHelm.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_helm"
+    }
+   },
+   "lost_breastpiece": {
+    "item_id": 622,
+    "third_person_model_index": 2675,
+    "first_person_model_index": 2675,
+    "gold_value": 500,
+    "weight_value": 280,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "torso",
+    "item_images": [
+     "items/images/LostBreastpiece.png"
+    ],
+    "stats": {
+     "AC": 4
+    },
+    "tooltip": {
+     "type": "tooltip_armor_breastpiece"
+    }
+   },
+   "lost_gauntlets": {
+    "item_id": 623,
+    "third_person_model_index": 2676,
+    "first_person_model_index": 2677,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "gloves",
+    "item_images": [
+     "items/images/LostGauntlets.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_gloves"
+    }
+   },
+   "lost_boots": {
+    "item_id": 624,
+    "third_person_model_index": 2679,
+    "first_person_model_index": 2679,
+    "gold_value": 500,
+    "weight_value": 50,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "boots",
+    "item_images": [
+     "items/images/LostBoots.png"
+    ],
+    "stats": {
+     "AC": 3
+    },
+    "tooltip": {
+     "type": "tooltip_armor_boots"
+    }
+   },
+   "lost_cloak": {
+    "item_id": 625,
+    "third_person_model_index": 2680,
+    "first_person_model_index": 2680,
+    "gold_value": 500,
+    "weight_value": 25,
+    "item_level": -1,
+    "item_category": "ARMOR",
+    "equip_slot": "cloak",
+    "item_images": [
+     "items/images/LostCloak.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_armor_cloak"
+    }
+   },
+   "golden_key": {
+    "item_id": 626,
+    "third_person_model_index": 2772,
+    "first_person_model_index": 2772,
+    "gold_value": 100,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/pedestal_key.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_tool_mirror"
+    }
+   },
+   "sacrificial_dagger": {
+    "item_id": 627,
+    "third_person_model_index": 2774,
+    "first_person_model_index": 2774,
+    "gold_value": 100,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/sacrificialDagger.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_tool_towel"
+    }
+   },
+   "quiver_ice": {
+    "item_id": 628,
+    "third_person_model_index": 2782,
+    "first_person_model_index": 2786,
+    "gold_value": 10,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/quiverice.png"
+    ],
+    "stats": {
+     "ATK": 2
+    },
+    "tooltip": {
+     "type": "tooltip_quiver"
+    }
+   },
+   "cross_antilich": {
+    "item_id": 629,
+    "third_person_model_index": 2778,
+    "first_person_model_index": 2779,
+    "gold_value": 50,
+    "weight_value": 10,
+    "item_level": -1,
+    "item_category": "THROWN",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/crossAntiLich.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_sword"
+    }
+   },
+   "spellbook_ultrahealing": {
+    "item_id": 630,
+    "third_person_model_index": 69,
+    "first_person_model_index": 835,
+    "gold_value": 550,
+    "weight_value": 20,
+    "item_level": -1,
+    "item_category": "SPELLBOOK",
+    "equip_slot": "offhand",
+    "item_images": [
+     "items/images/SpellbookYellow.png",
+     "items/images/SpellbookWhite.png",
+     "items/images/SpellbookBlack.png",
+     "items/images/SpellbookRed.png",
+     "items/images/SpellbookBrown.png",
+     "items/images/SpellbookOrange.png",
+     "items/images/SpellbookGreen.png",
+     "items/images/SpellbookBlue.png",
+     "items/images/SpellbookPurple.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_spellbook"
+    }
+   },
+   "amulet_manabound": {
+    "item_id": 631,
+    "third_person_model_index": 2780,
+    "first_person_model_index": 2780,
+    "gold_value": 250,
+    "weight_value": 15,
+    "item_level": -1,
+    "item_category": "AMULET",
+    "equip_slot": "amulet",
+    "item_images": [
+     "items/images/AmuletManaBound.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_amulet"
+    }
+   },
+   "scroll_legend": {
+    "item_id": 632,
+    "third_person_model_index": 2781,
+    "first_person_model_index": 2781,
+    "gold_value": 5000,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "TOOL",
+    "equip_slot": "",
+    "item_images": [
+     "items/images/scrollLegend.png"
+    ],
+    "stats": {},
+    "tooltip": {
+     "type": "tooltip_scroll"
+    }
+   },
+   "needle": {
+    "item_id": 633,
+    "third_person_model_index": 2599,
+    "first_person_model_index": 2599,
+    "gold_value": 1,
+    "weight_value": 1,
+    "item_level": -1,
+    "item_category": "WEAPON",
+    "equip_slot": "mainhand",
+    "item_images": [
+     "items/images/needle.png"
+    ],
+    "stats": {
+     "ATK": 999
+    },
+    "tooltip": {
+     "type": "tooltip_sword"
+    }
+   }
+  },
+  "spells": {
+   "spell_deathcoil": {
+    "spell_id": 225,
+    "spellbook_internal_name": "spellbook_deathcoil",
+    "magicstaff_internal_name": "",
+    "spell_type": "PROJECTILE",
+    "spell_name": "Death Coil",
+    "effect_tags": [
+     "DAMAGE",
+     "BASIC_HIT_MESSAGE",
+     "SPELL_LEVEL_DMG",
+     "SPELL_SCALE_SPELLBOOK"
+    ],
+    "damage": 150,
+    "damage_mult": 1.0,
+    "mana": 45,
+    "cast_time": 3.0,
+    "cast_time_mult": 1.0,
+    "school": "sorcery",
+    "difficulty": 100,
+    "drop_table": 99
+   },
+   "spell_ultrahealing": {
+    "spell_id": 226,
+    "spellbook_internal_name": "spellbook_ultrahealing",
+    "magicstaff_internal_name": "",
+    "spell_type": "AREA",
+    "spell_name": "Ultra Healing",
+    "effect_tags": [
+     "HEALING",
+     "SPELL_LEVEL_DMG",
+     "SPELL_LEVEL_EVENT",
+     "SPELL_SCALE_SPELLBOOK"
+    ],
+    "damage": 90,
+    "damage_mult": 1.0,
+    "spellbook_scale": 1.0,
+    "mana": 90,
+    "cast_time": 12.0,
+    "cast_time_mult": 1.0,
+    "school": "thaumaturgy",
+    "difficulty": 80,
+    "drop_table": 99
+   }
+  }
+ },
+ "lang/item_names.json": {
+  "items": {
+   "tool_greentorch": {
+    "name_identified": "green torch",
+    "name_unidentified": "green torch"
+   },
+   "hat_hood_yellowgreen": {
+    "name_identified": "yellow hood",
+    "name_unidentified": "yellow hood"
+   },
+   "cloak_yellowgreen": {
+    "name_identified": "yellow clock",
+    "name_unidentified": "yellow clock"
+   },
+   "abyssal_helm": {
+    "name_identified": "Spirit Visage",
+    "name_unidentified": "abyssal helm"
+   },
+   "abyssal_boots": {
+    "name_identified": "Phantom Walker",
+    "name_unidentified": "abyssal boots"
+   },
+   "abyssal_knuckles": {
+    "name_identified": "Ghost Claws",
+    "name_unidentified": "abyssal knuckles"
+   },
+   "abyssal_cheastpiece": {
+    "name_identified": "Void Mail",
+    "name_unidentified": "abyssal breastpiece"
+   },
+   "abyssal_cloak": {
+    "name_identified": "Ectoplasm",
+    "name_unidentified": "abyssal cloak"
+   },
+   "abyssal_sword": {
+    "name_identified": "Gorefiend",
+    "name_unidentified": "abyssal sword"
+   },
+   "abyssal_axe": {
+    "name_identified": "Winter's Bite",
+    "name_unidentified": "abyssal axe"
+   },
+   "abyssal_mace": {
+    "name_identified": "Pyz",
+    "name_unidentified": "abyssal mace"
+   },
+   "abyssal_spear": {
+    "name_identified": "Klirynippe",
+    "name_unidentified": "abyssal spear"
+   },
+   "abyssal_crossbow": {
+    "name_identified": "Viper",
+    "name_unidentified": "abyssal crossbow"
+   },
+   "abyssal_shield": {
+    "name_identified": "Deep Lament",
+    "name_unidentified": "abyssal shield"
+   },
+   "abyssal_ring": {
+    "name_identified": "Hi-Ma-Na",
+    "name_unidentified": "abyssal ring"
+   },
+   "abyssal_amulet": {
+    "name_identified": "The Vegeance",
+    "name_unidentified": "abyssal amulet"
+   },
+   "hat_wizard_slimy": {
+    "name_identified": "slimy wizard hat",
+    "name_unidentified": "wizard hat"
+   },
+   "iron_breastpiece_slimy": {
+    "name_identified": "slimy iron breastpiece",
+    "name_unidentified": "iron breastpiece"
+   },
+   "cloak_elementalist": {
+    "name_identified": "elementalist cloak",
+    "name_unidentified": "elementalist cloak"
+   },
+   "food_cheddarcheesewheel": {
+    "name_identified": "Cheddar Cheese Wheel",
+    "name_unidentified": "cheese wheel"
+   },
+   "food_banana": {
+    "name_identified": "banana",
+    "name_unidentified": "banana"
+   },
+   "food_pizza": {
+    "name_identified": "pizza slice",
+    "name_unidentified": "pizza slice"
+   },
+   "food_salmon": {
+    "name_identified": "salmon",
+    "name_unidentified": "fish"
+   },
+   "food_hamletdiner": {
+    "name_identified": "ham slice",
+    "name_unidentified": "ham slice"
+   },
+   "spellbook_deathcoil": {
+    "name_identified": "spellbook of death coil",
+    "name_unidentified": "spellbook"
+   },
+   "spear_bone": {
+    "name_identified": "bone spear",
+    "name_unidentified": "bone spear"
+   },
+   "symbol_rage": {
+    "name_identified": "Symbol of Rage",
+    "name_unidentified": "suspicious symbol"
+   },
+   "symbol_cruelty": {
+    "name_identified": "Symbol of Cruelty",
+    "name_unidentified": "suspicious symbol"
+   },
+   "symbol_hatred": {
+    "name_identified": "Symbol of Hatred",
+    "name_unidentified": "suspicious symbol"
+   },
+   "ice_gloves": {
+    "name_identified": "ice gloves",
+    "name_unidentified": "ice gloves"
+   },
+   "boots_lightness": {
+    "name_identified": "boots of lightness",
+    "name_unidentified": "boots of lightness"
+   },
+   "boots_super_lightness": {
+    "name_identified": "boots of super lightness",
+    "name_unidentified": "boots of lightness"
+   },
+   "cloak_melting": {
+    "name_identified": "melting cloak",
+    "name_unidentified": "melting cloak"
+   },
+   "ring_randomness": {
+    "name_identified": "ring of randomness",
+    "name_unidentified": "ring"
+   },
+   "food_anglerfish": {
+    "name_identified": "angler fish",
+    "name_unidentified": "fish"
+   },
+   "food_tentaclepie": {
+    "name_identified": "tentacle pie",
+    "name_unidentified": "tentacle pie"
+   },
+   "tool_unihorn": {
+    "name_identified": "unicorn horn",
+    "name_unidentified": "unicorn horn"
+   },
+   "abyssal_mask": {
+    "name_identified": "Mirage Mask",
+    "name_unidentified": "abyssal mask"
+   },
+   "executioner_axe": {
+    "name_identified": "executioner axe",
+    "name_unidentified": "executioner axe"
+   },
+   "granite_maul": {
+    "name_identified": "granite maul",
+    "name_unidentified": "granite maul"
+   },
+   "trident": {
+    "name_identified": "trident",
+    "name_unidentified": "trident"
+   },
+   "cannon": {
+    "name_identified": "pocket cannon",
+    "name_unidentified": "pocket cannon"
+   },
+   "cannon_boulder": {
+    "name_identified": "boulder launcher",
+    "name_unidentified": "pocket cannon"
+   },
+   "necro_shield": {
+    "name_identified": "Necropolis shield",
+    "name_unidentified": "Necropolis shield"
+   },
+   "makeshift_bow": {
+    "name_identified": "makeshift bow",
+    "name_unidentified": "makeshift bow"
+   },
+   "wood_hammer": {
+    "name_identified": "wooden warhammer",
+    "name_unidentified": "wooden warhammer"
+   },
+   "machete": {
+    "name_identified": "machete",
+    "name_unidentified": "machete"
+   },
+   "stone_axe": {
+    "name_identified": "stone axe",
+    "name_unidentified": "stone axe"
+   },
+   "inquisitor_ring": {
+    "name_identified": "Ring of All Trades",
+    "name_unidentified": "inquisitor ring"
+   },
+   "inquisitor_mask": {
+    "name_identified": "Bane of The Undead",
+    "name_unidentified": "inquisitor mask"
+   },
+   "inquisitor_amulet": {
+    "name_identified": "Magusan's Last Nigthmare",
+    "name_unidentified": "inquisitor amulet"
+   },
+   "inquisitor_lantern": {
+    "name_identified": "Archangel's Wisp",
+    "name_unidentified": "inquisitor lantern"
+   },
+   "inquisitor_helm": {
+    "name_identified": "Imperial Crown",
+    "name_unidentified": "inquisitor helm"
+   },
+   "inquisitor_boots": {
+    "name_identified": "Nature's Steps",
+    "name_unidentified": "inquisitor boots"
+   },
+   "inquisitor_gloves": {
+    "name_identified": "Grasp of The Divine",
+    "name_unidentified": "inquisitor gloves"
+   },
+   "inquisitor_breastpiece": {
+    "name_identified": "The Kingdom",
+    "name_unidentified": "inquisitor breastpiece"
+   },
+   "inquisitor_backpack": {
+    "name_identified": "Cage of The Forgotten",
+    "name_unidentified": "inquisitor backpack"
+   },
+   "inquisitor_spear": {
+    "name_identified": "The Impaler",
+    "name_unidentified": "inquisitor spear"
+   },
+   "inquisitor_sword": {
+    "name_identified": "Dimensional Scimitar",
+    "name_unidentified": "inquisitor sword"
+   },
+   "inquisitor_axe": {
+    "name_identified": "Nefarius Blade",
+    "name_unidentified": "inquisitor axe"
+   },
+   "inquisitor_hammer": {
+    "name_identified": "A Ton Hammer",
+    "name_unidentified": "inquisitor hammer"
+   },
+   "inquisitor_bow": {
+    "name_identified": "Fairy Wing",
+    "name_unidentified": "inquisitor bow"
+   },
+   "mask_googly": {
+    "name_identified": "googly eyes",
+    "name_unidentified": "googly eyes"
+   },
+   "mask_grid": {
+    "name_identified": "rusty grid",
+    "name_unidentified": "rusty grid"
+   },
+   "mask_angry": {
+    "name_identified": "angry mask",
+    "name_unidentified": "angry mask"
+   },
+   "mask_eye": {
+    "name_identified": "eye mask",
+    "name_unidentified": "eye mask"
+   },
+   "anti_sleep_shield": {
+    "name_identified": "anti-sleep shield",
+    "name_unidentified": "anti-sleep shield"
+   },
+   "anti_charm_shield": {
+    "name_identified": "anti-charm shield",
+    "name_unidentified": "anti-charm shield"
+   },
+   "anti_bleed_shield": {
+    "name_identified": "anti-bleed shield",
+    "name_unidentified": "anti-bleed shield"
+   },
+   "punching_helm": {
+    "name_identified": "helm of punching",
+    "name_unidentified": "helm of punching"
+   },
+   "elementalist_hat": {
+    "name_identified": "elementalist hat",
+    "name_unidentified": "elementalist hat"
+   },
+   "elementalist_doublet": {
+    "name_identified": "elementalist double",
+    "name_unidentified": "elementalist double"
+   },
+   "lizard_leather_breastpiece": {
+    "name_identified": "lizard leather breastpiece",
+    "name_unidentified": "lizard leather breastpiece"
+   },
+   "lifesteal_knuckles": {
+    "name_identified": "lifesteal knuckles",
+    "name_unidentified": "lifesteal knuckles"
+   },
+   "mana_gloves": {
+    "name_identified": "mana gloves",
+    "name_unidentified": "mana gloves"
+   },
+   "flying_shoes": {
+    "name_identified": "flying shoes",
+    "name_unidentified": "flying shoes"
+   },
+   "food_tomato": {
+    "name_identified": "tomato",
+    "name_unidentified": "tomato"
+   },
+   "food_cabbage": {
+    "name_identified": "cabbage",
+    "name_unidentified": "cabbage"
+   },
+   "food_pears": {
+    "name_identified": "pears",
+    "name_unidentified": "pears"
+   },
+   "chain_robes": {
+    "name_identified": "chain robe",
+    "name_unidentified": "chain robe"
+   },
+   "chain_robes_aqua": {
+    "name_identified": "chain aqua robe",
+    "name_unidentified": "chain robe"
+   },
+   "marble_breastpiece": {
+    "name_identified": "marble breastpiece",
+    "name_unidentified": "marble breastpiece"
+   },
+   "tin_helm": {
+    "name_identified": "tin helm",
+    "name_unidentified": "tin helm"
+   },
+   "tin_breastpiece": {
+    "name_identified": "tin breastpiece",
+    "name_unidentified": "tin breastpiece"
+   },
+   "tin_gloves": {
+    "name_identified": "tin gloves",
+    "name_unidentified": "tin gloves"
+   },
+   "tin_boots": {
+    "name_identified": "tin boots",
+    "name_unidentified": "tin boots"
+   },
+   "tool_candle": {
+    "name_identified": "candle",
+    "name_unidentified": "candle"
+   },
+   "tool_candle_timeless": {
+    "name_identified": "everlasting candle",
+    "name_unidentified": "candle"
+   },
+   "lost_ring": {
+    "name_identified": "Pyre",
+    "name_unidentified": "lost ring"
+   },
+   "lost_amulet": {
+    "name_identified": "Adaptive Amulet of Regeneration",
+    "name_unidentified": "lost amulet"
+   },
+   "lost_mask": {
+    "name_identified": "Venomancer's Mark",
+    "name_unidentified": "lost mask"
+   },
+   "lost_polearm": {
+    "name_identified": "Mar-Sin",
+    "name_unidentified": "lost polearm"
+   },
+   "lost_axe": {
+    "name_identified": "The Ram",
+    "name_unidentified": "lost axe"
+   },
+   "lost_mace": {
+    "name_identified": "Dracula",
+    "name_unidentified": "lost mace"
+   },
+   "lost_sword": {
+    "name_identified": "Manaburn blade",
+    "name_unidentified": "lost sword"
+   },
+   "lost_bow": {
+    "name_identified": "Tuskdren",
+    "name_unidentified": "lost bow"
+   },
+   "lost_shield": {
+    "name_identified": "Moonstone Guardian",
+    "name_unidentified": "lost shield"
+   },
+   "lost_helm": {
+    "name_identified": "Soulfire Veil",
+    "name_unidentified": "lost helm"
+   },
+   "lost_breastpiece": {
+    "name_identified": "Meteor Armor",
+    "name_unidentified": "lost breastpiece"
+   },
+   "lost_gauntlets": {
+    "name_identified": "Spiritual Fragment",
+    "name_unidentified": "lost gauntlets"
+   },
+   "lost_boots": {
+    "name_identified": "Pathfider's Tracks",
+    "name_unidentified": "lost boots"
+   },
+   "lost_cloak": {
+    "name_identified": "Stardust Cape",
+    "name_unidentified": "lost cloak"
+   },
+   "golden_key": {
+    "name_identified": "Golden Key",
+    "name_unidentified": "key"
+   },
+   "sacrificial_dagger": {
+    "name_identified": "sacrificial dagger",
+    "name_unidentified": "sacrificial dagger"
+   },
+   "quiver_ice": {
+    "name_identified": "quiver of frost ammo",
+    "name_unidentified": "quiver"
+   },
+   "cross_antilich": {
+    "name_identified": "cross of lich banishment",
+    "name_unidentified": "cross"
+   },
+   "spellbook_ultrahealing": {
+    "name_identified": "spellbook of ultra healing",
+    "name_unidentified": "spellbook"
+   },
+   "amulet_manabound": {
+    "name_identified": "manabound amulet",
+    "name_unidentified": "amulet"
+   },
+   "scroll_legend": {
+    "name_identified": "scroll of legends",
+    "name_unidentified": "scroll"
+   },
+   "needle": {
+    "name_identified": "needle",
+    "name_unidentified": "needle"
+   }
+  }
+ }
+}

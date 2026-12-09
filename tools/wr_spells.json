@@ -1,0 +1,47 @@
+{
+	"spells": {
+		"spell_deathcoil": {
+			"spell_id": 225,
+			"spellbook_internal_name": "spellbook_deathcoil",
+			"magicstaff_internal_name": "",
+			"spell_type": "PROJECTILE",
+			"spell_name": "Death Coil",
+			"effect_tags": [
+				"DAMAGE",
+				"BASIC_HIT_MESSAGE",
+				"SPELL_LEVEL_DMG",
+				"SPELL_SCALE_SPELLBOOK"
+			],
+			"damage": 150,
+			"damage_mult": 1.0,
+			"mana": 45,
+			"cast_time": 3.0,
+			"cast_time_mult": 1.0,
+			"school": "sorcery",
+			"difficulty": 100,
+			"drop_table": 99
+		},
+		"spell_ultrahealing": {
+			"spell_id": 226,
+			"spellbook_internal_name": "spellbook_ultrahealing",
+			"magicstaff_internal_name": "",
+			"spell_type": "AREA",
+			"spell_name": "Ultra Healing",
+			"effect_tags": [
+				"HEALING",
+				"SPELL_LEVEL_DMG",
+				"SPELL_LEVEL_EVENT",
+				"SPELL_SCALE_SPELLBOOK"
+			],
+			"damage": 90,
+			"damage_mult": 1.0,
+			"spellbook_scale": 1.0,
+			"mana": 90,
+			"cast_time": 12.0,
+			"cast_time_mult": 1.0,
+			"school": "thaumaturgy",
+			"difficulty": 80,
+			"drop_table": 99
+		}
+	}
+}

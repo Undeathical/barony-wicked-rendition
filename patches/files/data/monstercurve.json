@@ -1,0 +1,593 @@
+{
+    "version": 1,
+    "levels": {
+        "The Burg": {
+            "fixed_monsters": [
+                {
+                    "name": "slime",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockroach",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "burgguard",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "spider",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "gargoyle",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "slime",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockroach",
+                    "weighted_chance": 3,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "burgguard",
+                    "weighted_chance": 3,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "spider",
+                    "weighted_chance": 2,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "gargoyle",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        },
+        "The Tundra": {
+            "fixed_monsters": [
+                {
+                    "name": "goblin",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "ghoul",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "yeti",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cryorune",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "troll",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "goblin",
+                    "weighted_chance": 3,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "ghoul",
+                    "weighted_chance": 6,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "yeti",
+                    "weighted_chance": 5,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cryorune",
+                    "weighted_chance": 5,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "troll",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        },
+        "The Catacombs": {
+            "fixed_monsters": [
+                {
+                    "name": "fleshling",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "eyeball",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockroach",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "vampire",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "demon",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "fleshling",
+                    "weighted_chance": 4,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "eyeball",
+                    "weighted_chance": 3,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockroach",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "vampire",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "demon",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        },
+        "The Abyss": {
+            "fixed_monsters": [
+                {
+                    "name": "cholorosh",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "insectoid",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "eyeball",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "gargoyle",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockatrice",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "cholorosh",
+                    "weighted_chance": 4,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "insectoid",
+                    "weighted_chance": 3,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "eyeball",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "gargoyle",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockatrice",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        },
+        "The Factory": {
+            "fixed_monsters": [
+                {
+                    "name": "kobold",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "insectoid",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "goatman",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "crystalgolem",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "automaton",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockatrice",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "shadow",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "incubus",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "metallicbeast",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "kobold",
+                    "weighted_chance": 2,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "insectoid",
+                    "weighted_chance": 2,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "goatman",
+                    "weighted_chance": 3,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "crystalgolem",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "automaton",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockatrice",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "shadow",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "incubus",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "metallicbeast",
+                    "weighted_chance": 3,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        },
+        "The Farm": {
+            "fixed_monsters": [
+                {
+                    "name": "dustdevil",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "ant",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "scorpion",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "dustdevil",
+                    "weighted_chance": 7,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "ant",
+                    "weighted_chance": 2,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "scorpion",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        },
+        "Chamber of Worms": {
+            "fixed_monsters": [
+                {
+                    "name": "parasite",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "demon",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "parasite",
+                    "weighted_chance": 9,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "demon",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        },
+        "Ant Nest": {
+            "fixed_monsters": [
+                {
+                    "name": "ant",
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockroach",
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ],
+            "random_generation_monsters": [
+                {
+                    "name": "ant",
+                    "weighted_chance": 9,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                },
+                {
+                    "name": "cockroach",
+                    "weighted_chance": 1,
+                    "dungeon_depth_minimum": 0,
+                    "dungeon_depth_maximum": 99,
+                    "variants": {
+                        "default": 1
+                    }
+                }
+            ]
+        }
+    }
+}

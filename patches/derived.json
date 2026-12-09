@@ -1,0 +1,13 @@
+{
+ "_comment": "Files made at install from the player's own Barony files. hue 0-360; tint = faint colour for the greyed-out icon",
+ "derived": [
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_LunaticOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_JesterOn_00.png", "hue": 100, "spread": 0.2},
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Lunatic_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Jester_00.png", "hue": 100, "tint": 0.18},
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ProphetOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ClericOn_00.png", "hue": 275, "spread": 0.3},
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Prophet_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Cleric_00.png", "hue": 275, "tint": 0.18},
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_SharpshooterOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_HunterOn_00.png", "hue": 205, "spread": 0.3},
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Sharpshooter_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Hunter_00.png", "hue": 205, "tint": 0.18},
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_TouristOn_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_WandererOn_00.png", "hue": 35, "spread": 0.3},
+  {"dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Tourist_00.png", "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Wanderer_00.png", "hue": 35, "tint": 0.18}
+ ]
+}
