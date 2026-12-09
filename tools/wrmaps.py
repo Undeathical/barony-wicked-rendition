@@ -47,4 +47,21 @@ def open_wr(path):
                     m = _try(path, {a: ta, b: tb})
                     if m:
                         return m
+    # last resort: a clean parse except for leftover editor junk (crypticspiral: id 288 on the top edge;
+    # lastmine05: an empty id 0 entity with a garbage position). WR's own loader creates them as inert sprites; drop them.
+    try:
+        m = lmp.Map(path, BASE)
+    except Exception:
+        return None
+    if m.trailing == 0:
+        W, H = m.w * 16, m.h * 16
+        inside = lambda e: -16 <= e["x"] <= W + 16 and -16 <= e["y"] <= H + 16
+        # unknown ids, or id 0 (nothing) with a garbage position (lastmine05)
+        junk = [e for e in m.entities if not (0 <= e["sprite"] <= 222) or (e["sprite"] == 0 and not inside(e))]
+        rest = [e for e in m.entities if e not in junk]
+        if junk and len(junk) <= 2 and all(inside(e) for e in rest):
+            m.entities = rest
+            m.variant = {}
+            m.dropped = [(e["sprite"], e["x"], e["y"]) for e in junk]
+            return m
     return None

@@ -19,5 +19,5 @@ DISPLAY=:1 xprop -root -f GAMESCOPECTRL_REQUEST_SCREENSHOT 32c -set GAMESCOPECTR
 sleep 3
 cp /tmp/gamescope.png "$HERE/shot-$FLOOR-$MASK.png" 2>/dev/null
 kill $GS 2>/dev/null; sleep 3; kill -9 $GS 2>/dev/null
-cp "$HOME/.barony-wr/log.txt" "$HERE/log-$FLOOR-$MASK.txt"
+cp "${WR_USER_DIR:-$HOME/.barony-wr}/log.txt" "$HERE/log-$FLOOR-$MASK.txt"
 grep -E '\[WR\]|error|Error|could not|failed|LoadMap|SUBMAP GENERATOR\] Found map lv (lastmine|burg|tundra|catacombs)00|generating|level of set' "$HERE/log-$FLOOR-$MASK.txt" | grep -v 'libpng' | head -40

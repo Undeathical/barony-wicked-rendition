@@ -12,7 +12,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/Games/BaronyWR}"
-USER_DIR="$HOME/.barony-wr"
+USER_DIR="${WR_USER_DIR:-$HOME/.barony-wr}"   # the game reads WR_USER_DIR too
 DESKTOP_FILE="${DESKTOP_FILE:-$HOME/.local/share/applications/barony-wicked-rendition.desktop}"
 WR_ID=1828792406
 

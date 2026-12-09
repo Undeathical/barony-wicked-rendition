@@ -129,16 +129,18 @@ Catacombs: lone shop 18, stone puzzle 19. Other secret depths keep v5's. Test: W
 - Mods menu keeps wr-data mounted; install.sh tested fresh (also from the GitHub release).
 - Tests: tests/sweep.sh (every floor/route/secret level/exit), tests/mp.sh (two copies, LAN, WR_TEST_NET driver,
   WR_USER_DIR), WR_TEST_HURT census, WR_TEST_HEARTBEAT.
-- Not done: Windows (official builds use Visual Studio; MinGW unsupported upstream), cryptic spiral / haunted
-  house (extra data after the entity list in their old 2.4/2.6 format), More Classes (closed program).
+- Not done: Windows (official builds use Visual Studio; MinGW unsupported upstream), haunted house (see Known
+  gaps), More Classes (closed program).
+- Cryptic spiral and lastmine05 each carry one junk entity (id 288 / id 0 with a garbage position); wrmaps.open_wr
+  drops such junk as a last resort. lastmine05 had been skipped, and the generator stops at the first missing
+  room number, so the last mine used only rooms 00-04 until 0.2.1. convert.py now warns about room-set gaps.
 - OpenAL audio path in v5 is out of date (WR_AUDIO=openal does not build); sound needs the FMOD headers.
 
 ## Known gaps
-- Fallen lich's phases are ported but untested in a real fight
-- Blue bed/chair and stool use v5 furniture; marble gates and bloody spear traps use v5's models
-- Cryptic spiral and haunted house maps can't be parsed reliably
+- Haunted house: unreadable in WR itself (saved by an older editor, before sprite 167 gained its direction
+  field; WR's loader misreads it the same way), so it is left out
 - WR's minetown/greatcastle/... copies are not used: v5's own versions are (with fragment portals added)
-- Golden keys can't yet be traded to the mysterious shopkeeper (WR: inquisitor gear)
+- Barony 5's own monster_data.json lists duck_small "white" twice (harmless log error, not ours)
 
 ## Stages
 0. Build official v5 from source: done (silent until FMOD headers are added)

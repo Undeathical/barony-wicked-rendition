@@ -31,7 +31,7 @@ STAGE1 = re.compile(r"^((?:lastmine|burg|tundra|catacombs)(?:\d+[a-z]?)?|minetob
                     r"(?:factory|abyssearly|abyssmid|abysslate)(?:\d+[a-z]?)?|portalmural|boss2|necropolis|abyssbosspre|"
                     r"abyssboss|cavestofactory|factorypath|factorytreasure|burgsecret|tundrasecret|catacombssecret|"
                     # WR secret levels of the WR areas
-                    r"matildasforest|tundrasnowtown|catedral|catedralentrance|freezingdungeon|"
+                    r"matildasforest|crypticspiral|tundrasnowtown|catedral|catedralentrance|freezingdungeon|"
                     r"loneshop|stonepuzzle|"
                     # side areas: WR start + ant nest + key temple, vault, farm, the Gap (oasis), worms
                     r"startwr|antnest\d*|keytemple|vault|vaultsecret|minetofarm|farm(?:\d+[a-z]?)?|farmsecret|"
@@ -444,6 +444,17 @@ def main(out):
     json.dump(report, open(f"{out}/convert-report.json", "w"), indent=1)
     print(f"maps: {len(report['converted'])} converted; unmapped WR entities: "
           f"{ {k: len(v) for k, v in report['unmapped_wr_entities'].items()} }")
+    # the level generator loads rooms <set>00, <set>01, ... and stops at the first missing number
+    sets = {}
+    for d in (f"{out}/maps", f"{GAME}/maps"):
+        for f in os.listdir(d):
+            r = re.match(r"^([a-z]+)(\d\d)\.lmp$", f)
+            if r:
+                sets.setdefault(r.group(1), set()).add(int(r.group(2)))
+    for name, nums in sorted(sets.items()):
+        gap = next((i for i in range(max(nums) + 1) if i not in nums), None)
+        if gap is not None and any(os.path.isfile(f"{out}/maps/{name}{i:02d}.lmp") for i in nums):
+            print(f"WARNING: room set '{name}' is missing room {gap:02d}: rooms after it will never be used")
 
 
 if __name__ == "__main__":
