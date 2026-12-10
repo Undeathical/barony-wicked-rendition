@@ -203,6 +203,7 @@ jobs:
           Write-Host $out
           if ($LASTEXITCODE -eq 0 -or $out -notmatch 'does not look like a Barony folder') { throw "expected a clean error" }
           Remove-Item Env:BARONY_DIR, Env:BARONY_WORKSHOP_DIR, Env:BARONY_WR_USER_DIR
+          exit 0   # pwsh would otherwise end with the converter's expected exit code 1
 
       - name: Installer test with a fake Steam
         shell: powershell
