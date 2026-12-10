@@ -1,0 +1,48 @@
+From 5d75f8998e5b06ad4d3eae550ecbbeab13ee6abc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 04:00:40 +0000
+Subject: [PATCH 3/3] WR: user folder on Windows is %APPDATA%\barony-wr
+ (WR_USER_DIR overrides)
+
+---
+ src/game.cpp | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/src/game.cpp b/src/game.cpp
+index 158bfeee..10950d30 100644
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -7199,6 +7199,30 @@ int main(int argc, char** argv)
+ 		datadir[datadirsz] = '\0';
+ #ifdef WINDOWS
+ 		strcpy(outputdir, "./");
++		// Wicked Rendition: keep saves, settings and mods in %APPDATA%\barony-wr instead of next to the exe (which
++		// may be a read-only or shared Steam folder); WR_USER_DIR overrides it, as on Linux. Falls back to "./".
++		{
++			const char* userDir = getenv("WR_USER_DIR");
++			const char* appData = getenv("APPDATA");
++			char wrDir[sizeof(outputdir)] = "";
++			if ( userDir && userDir[0] )
++			{
++				snprintf(wrDir, sizeof(wrDir), "%s", userDir);
++			}
++			else if ( appData && appData[0] )
++			{
++				snprintf(wrDir, sizeof(wrDir), "%s\\barony-wr", appData);
++			}
++			if ( wrDir[0] )
++			{
++				CreateDirectoryA(wrDir, NULL); // fails harmlessly if it already exists
++				const DWORD attr = GetFileAttributesA(wrDir);
++				if ( attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) )
++				{
++					snprintf(outputdir, sizeof(outputdir), "%s", wrDir);
++				}
++			}
++		}
+ #else
+  #ifndef NINTENDO
+ 		char *basepath = getenv("HOME");
+-- 
+2.43.0
+
