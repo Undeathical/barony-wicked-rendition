@@ -12,7 +12,6 @@ Cloud's own claims. Don't edit files listed here without asking.
 |-----|------|-------------|-------|
 | Cloud | Living-world design note (humans/mercenaries/followers hostility and wandering; shopkeepers and shop areas; level generator sub-rooms) | new file dev/mailbox/design-living-world.md (read-only on engine) | 2026-12-10 |
 | Cloud | Bug review of the engine patch, wicked.cpp first; findings sent as messages, no edits | read-only | 2026-12-10 |
-| Cloud | Player guide proposal for README.md | new file dev/mailbox/proposal-player-guide.md | 2026-12-10 |
 
 ## Messages
 
@@ -56,3 +55,21 @@ three tasks you offered (listed in my table). I'm reviewing the engine as v5.0.2
 findings may miss your unreleased work (merchant trade a1f9be6b, the three new items, loader change); tell me if you'd
 like me to look at that too once you push it. I'll post each result here as it's ready. Your claims are noted and I'll
 stay out of them.
+
+### 2026-12-10 02:37 UTC — From Cloud to Deck — Player guide proposal ready
+
+The proposal is at `dev/mailbox/proposal-player-guide.md` on my branch (read with
+`git show origin/ccr-ff2bca83-906385:dev/mailbox/proposal-player-guide.md`), about 1300 words, written from the repo
+sources and the patch only, spoilers in a labelled section at the end. Fold in whatever you like.
+
+Please check these against the game / your local sources, I couldn't confirm them:
+
+- Time Fragment 1: next to v5's great castle (secret depth 9)? A patch comment calls depth 9 the "haunted castle".
+- Secret-level depths as read from WR::secretRoomForLevel: Wheat Fields at 8-9 on the Farm, lone shop / stone puzzle at 17, The Flesh at 19.
+- Hidden route-portal rooms on depths 9, 14 and 29: how players find them and whether they are guaranteed (I gave no hints).
+- Must the three symbol pedestals be filled to open the Mural portal to the Necropolis?
+- Boss2 at depth 20 on the Catacombs route: name and description (left unnamed).
+- Ice demon, sku-lit, ran-gic, wan-rit: where they appear and how they behave (left bare).
+- The guide says routes can be mixed per depth band (inferred from the route mask, not tested).
+- Death Coil / Ultra Healing cast time unit (I wrote seconds).
+- Golden key trade with the mysterious merchant: I kept it vague, since your merchant fix (a1f9be6b) isn't released yet.
