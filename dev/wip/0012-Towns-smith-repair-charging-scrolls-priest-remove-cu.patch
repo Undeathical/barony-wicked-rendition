@@ -1,0 +1,339 @@
+From b135b3a24cb327f168765ab040b91a18bee162d2 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 04:05:25 -0600
+Subject: Towns: smith (repair/charging scrolls), priest (remove curse,
+ healing, cure ailment) and sage (identify, magic mapping) shops beside every
+ village elder and in towns; innkeeper sells a safe long rest (no
+ interruption, half hunger); WR_TEST_TOWN
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 234 +++++++++++++++++++++++++++++++++++++++++++++++--
+ src/wicked.hpp |   5 ++
+ 2 files changed, 231 insertions(+), 8 deletions(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 571f406e..805e745f 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -939,6 +939,66 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_TOWN") && getenv("WR_TEST_TOWN")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: list town services, open the smith's shop, book a room at the inn (talk twice)
++			static int stage = 0;
++			static Uint32 at = 0;
++			if ( !at ) { at = ticks; }
++			Entity* innkeeper = nullptr;
++			Entity* smith = nullptr;
++			for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++			{
++				Entity* c = (Entity*)n->element;
++				Stat* cs = c ? c->getStats() : nullptr;
++				if ( !cs ) { continue; }
++				if ( cs->getAttribute("wr_villager") == "innkeeper" ) { innkeeper = c; }
++				if ( strstr(cs->name, "the Smith") ) { smith = c; }
++			}
++			if ( stage == 0 && ticks - at > TICKS_PER_SECOND * 10 )
++			{
++				stage = 1;
++				for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++				{
++					Entity* c = (Entity*)n->element;
++					Stat* cs = c ? c->getStats() : nullptr;
++					if ( cs && (strstr(cs->name, "the Smith") || strstr(cs->name, "the Priest") || strstr(cs->name, "the Sage")
++						|| strstr(cs->name, "the Innkeeper")) )
++					{
++						printlog("[WR TEST] town: %s", cs->name);
++					}
++				}
++				if ( smith )
++				{
++					startTradingServer(smith, 0);
++					std::string wares;
++					for ( node_t* node = shopInv[0] ? shopInv[0]->first : nullptr; node; node = node->next )
++					{
++						Item* it2 = (Item*)node->element;
++						if ( it2 ) { wares += std::string(it2->getName()) + " x" + std::to_string(it2->count) + "; "; }
++					}
++					printlog("[WR TEST] town: smith's wares: %s", wares.c_str());
++					closeShop(0);
++				}
++				godmode = false;
++				stats[0]->GOLD = 500;
++				players[0]->entity->setHP(std::max(1, stats[0]->MAXHP / 4));
++			}
++			else if ( stage == 1 && ticks - at > TICKS_PER_SECOND * 13 && innkeeper )
++			{
++				stage = 2;
++				villagerTalk(0, innkeeper, innkeeper->getStats());
++				villagerTalk(0, innkeeper, innkeeper->getStats());
++				printlog("[WR TEST] town: after booking, gold %d, HP %d/%d, asleep %d", stats[0]->GOLD, stats[0]->HP, stats[0]->MAXHP,
++					(int)stats[0]->getEffectActive(EFF_ASLEEP));
++			}
++			else if ( stage == 2 && ticks - at > TICKS_PER_SECOND * 45 )
++			{
++				stage = 3;
++				printlog("[WR TEST] town: after the night, HP %d/%d, asleep %d", stats[0]->HP, stats[0]->MAXHP,
++					(int)stats[0]->getEffectActive(EFF_ASLEEP));
++			}
++		}
+ 		if ( getenv("WR_TEST_REST") && getenv("WR_TEST_REST")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: hurt player 1, then rest at the level's first bed; report HP/MP before and after
+@@ -2274,11 +2334,21 @@ namespace
+ 				roleLevel = wrLevelGeneration;
+ 				roleCount = 0;
+ 			}
+-			const char* role = roleCount == 0 ? "elder" : (roleCount % 2 ? "guard" : "commoner");
+-			++roleCount;
+-			st->setAttribute("wr_villager", role);
++			std::string preset = st->getAttribute("wr_villager");
++			const char* role = !preset.empty() ? preset.c_str()
++				: (roleCount == 0 ? "elder" : (roleCount % 2 ? "guard" : "commoner"));
++			if ( preset.empty() )
++			{
++				++roleCount;
++			}
++			const std::string roleCopy = role;
++			st->setAttribute("wr_villager", roleCopy);
+ 			snprintf(st->name, sizeof(st->name), "%s the %s", name.c_str(),
+-				!strcmp(role, "elder") ? "Elder" : (!strcmp(role, "guard") ? "Guard" : "Villager"));
++				roleCopy == "elder" ? "Elder" : (roleCopy == "guard" ? "Guard" : (roleCopy == "innkeeper" ? "Innkeeper" : "Villager")));
++			if ( roleCopy == "elder" )
++			{
++				WR::spawnTownServices(e); // smith, priest, sage and an innkeeper beside the elder
++			}
+ 			st->clearEffect(EFF_ASLEEP);
+ 			st->EFFECTS_TIMERS[EFF_ASLEEP] = 0;
+ 			printlog("[WR] living world: %s (tile %d,%d)", st->name, (int)(e->x / 16), (int)(e->y / 16));
+@@ -2295,7 +2365,7 @@ namespace
+ {
+ }
+ 
+-namespace WR { void restLevelReset(); void restTick(); }
++namespace WR { void restLevelReset(); void restTick(); void townServicesTick(); }
+ 
+ void WR::livingWorldReset()
+ {
+@@ -2347,6 +2417,7 @@ void WR::livingWorldTick()
+ 	wrWanderParties();
+ 	wrClericTick();
+ 	WR::restTick();
++	WR::townServicesTick();
+ 	wrTraderTick();
+ 	wrNameVillagers();
+ 	if ( const char* t = getenv("WR_TEST_LIVING") )
+@@ -2794,6 +2865,36 @@ bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
+ 		return false; // not a villager: Barony's normal recruiting
+ 	}
+ 	villager->lookAtEntity(*players[player]->entity);
++	if ( role == "innkeeper" )
++	{
++		static Uint32 offerUid[MAXPLAYERS] = { 0 };
++		static Uint32 offerExpires[MAXPLAYERS] = { 0 };
++		const int price = 30 + 5 * std::max(1, currentlevel);
++		char text[200];
++		if ( offerUid[player] == villager->getUID() && ticks < offerExpires[player] )
++		{
++			offerUid[player] = 0;
++			if ( stats[player]->GOLD < price )
++			{
++				wrSay(player, villager, "You're a little short, friend. Come back with the coin.");
++				return true;
++			}
++			if ( !WR::restStartInn(player) )
++			{
++				wrSay(player, villager, "Someone's already in that room. Give it a moment.");
++				return true;
++			}
++			wrGiveGold(player, -price);
++			snprintf(text, sizeof(text), "That's %d gold. Sleep well; nothing gets past my door.", price);
++			wrSay(player, villager, text);
++			return true;
++		}
++		offerUid[player] = villager->getUID();
++		offerExpires[player] = ticks + TICKS_PER_SECOND * 10;
++		snprintf(text, sizeof(text), "A room for the night is %d gold. Talk to me again to take it.", price);
++		wrSay(player, villager, text);
++		return true;
++	}
+ 	if ( role != "elder" )
+ 	{
+ 		wrSay(player, villager, wrRumours[local_rng.rand() % (sizeof(wrRumours) / sizeof(wrRumours[0]))]);
+@@ -2887,6 +2988,7 @@ namespace
+ 		int duration = 0;     // ticks
+ 		int mask = 0;         // players taking part
+ 		bool interruptChecked = false;
++		bool inn = false;     // a paid room: no interruption roll, doesn't use the floor's rests, half hunger
+ 	};
+ 	WRRest wrRest;
+ 	int wrShortRestsUsed = 0, wrLongRestsUsed = 0;
+@@ -3015,7 +3117,7 @@ namespace
+ 		serverUpdateEffects(i);
+ 		if ( svFlags & SV_FLAG_HUNGER )
+ 		{
+-			stats[i]->HUNGER = std::max(0, stats[i]->HUNGER - (wrRest.longRest ? 250 : 60));
++			stats[i]->HUNGER = std::max(0, stats[i]->HUNGER - (wrRest.longRest ? (wrRest.inn ? 125 : 250) : 60));
+ 			serverUpdateHunger(i);
+ 		}
+ 		(void)p;
+@@ -3028,7 +3130,10 @@ namespace
+ 		wrRest.duration = TICKS_PER_SECOND * (wrRest.longRest ? 25 : 8);
+ 		wrRest.interruptChecked = false;
+ 		wrRest.interruptAt = ticks + wrRest.duration * (30 + local_rng.rand() % 61) / 100;
+-		(wrRest.longRest ? wrLongRestsUsed : wrShortRestsUsed)++;
++		if ( !wrRest.inn )
++		{
++			(wrRest.longRest ? wrLongRestsUsed : wrShortRestsUsed)++;
++		}
+ 		WR::restSleeping = true;
+ 		for ( int i = 0; i < MAXPLAYERS; ++i )
+ 		{
+@@ -3132,7 +3237,7 @@ void WR::restTick()
+ 			return;
+ 		}
+ 	}
+-	if ( !wrRest.interruptChecked && ticks >= wrRest.interruptAt )
++	if ( !wrRest.inn && !wrRest.interruptChecked && ticks >= wrRest.interruptAt )
+ 	{
+ 		wrRest.interruptChecked = true;
+ 		int chance = 10 + (currentlevel * 3) / 2 + (wrRest.longRest ? 15 : 0);
+@@ -3186,3 +3291,116 @@ void WR::restTick()
+ 		wrRest.state = REST_IDLE;
+ 	}
+ }
++
++bool WR::restStartInn(int player)
++{
++	if ( multiplayer == CLIENT || !wrLivingPlayer(player) || wrRest.state == REST_RESTING )
++	{
++		return false;
++	}
++	wrRest = WRRest();
++	wrRest.longRest = true;
++	wrRest.inn = true;
++	wrRest.mask = 1 << player;
++	wrRest.bed = players[player]->entity->getUID();
++	wrStartRest();
++	return true;
++}
++
++// ---- town services --------------------------------------------------------------------------------------------
++namespace
++{
++	struct WRService
++	{
++		Uint32 uid;
++		std::string kind;   // smith, priest, sage
++		bool ready = false;
++	};
++	std::vector<WRService> wrServices;
++	Uint32 wrServicesLevel = 0;
++
++	void wrServiceStock(Entity* e, Stat* st, const std::string& kind)
++	{
++		list_FreeAll(&st->inventory); // replace Barony's generated wares
++		struct Ware { ItemType type; int beatitude; int count; };
++		std::vector<Ware> wares;
++		if ( kind == "smith" )
++		{
++			wares = { { SCROLL_REPAIR, 0, 12 }, { SCROLL_REPAIR, 1, 3 }, { SCROLL_CHARGING, 0, 4 } };
++		}
++		else if ( kind == "priest" )
++		{
++			wares = { { SCROLL_REMOVECURSE, 0, 8 }, { POTION_HEALING, 0, 6 }, { POTION_EXTRAHEALING, 0, 2 }, { POTION_CUREAILMENT, 0, 6 } };
++		}
++		else
++		{
++			wares = { { SCROLL_IDENTIFY, 0, 12 }, { SCROLL_MAGICMAPPING, 0, 3 } };
++		}
++		int x = 0, y = 0;
++		for ( auto& w : wares )
++		{
++			Item* item = newItem(w.type, EXCELLENT, w.beatitude, w.count, local_rng.rand(), true, &st->inventory);
++			if ( item )
++			{
++				item->x = x;
++				item->y = y;
++			}
++			if ( ++x >= Player::ShopGUI_t::MAX_SHOP_X ) { x = 0; ++y; }
++		}
++		const char* title = kind == "smith" ? "the Smith" : (kind == "priest" ? "the Priest" : "the Sage");
++		const auto& names = st->sex == FEMALE ? randomNPCNamesFemale : randomNPCNamesMale;
++		const std::string first = names.empty() ? std::string("Old") : names[local_rng.rand() % names.size()];
++		snprintf(st->name, sizeof(st->name), "%s %s", first.c_str(), title);
++		printlog("[WR] town services: %s opens shop", st->name);
++		(void)e;
++	}
++}
++
++void WR::spawnTownServices(Entity* elder)
++{
++	if ( multiplayer == CLIENT || !elder || wrServicesLevel == wrLevelGeneration )
++	{
++		return;
++	}
++	wrServicesLevel = wrLevelGeneration;
++	wrServices.clear();
++	static const char* const kinds[] = { "smith", "priest", "sage" };
++	for ( int k = 0; k < 3; ++k )
++	{
++		Entity* e = summonMonsterNoSmoke(SHOPKEEPER, elder->x + 16 * (k - 1), elder->y + 16);
++		Stat* st = e ? e->getStats() : nullptr;
++		if ( !st ) { continue; }
++		st->MISC_FLAGS[STAT_FLAG_NPC] = 7 + 1; // a tool shop underneath; the stock is replaced once he's set up
++		st->setAttribute("wr_trader", "1");    // hitting him doesn't make every shopkeeper hostile
++		wrServices.push_back({ e->getUID(), kinds[k], false });
++	}
++	if ( Entity* inn = summonMonsterNoSmoke(HUMAN, elder->x, elder->y - 16) )
++	{
++		if ( Stat* st = inn->getStats() )
++		{
++			st->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ALLY;
++			st->setAttribute("wr_villager", "innkeeper");
++		}
++	}
++	printlog("[WR] town services: a smith, a priest, a sage and an innkeeper arrive");
++}
++
++void WR::townServicesTick()
++{
++	if ( wrServicesLevel != wrLevelGeneration )
++	{
++		wrServices.clear();
++		return;
++	}
++	for ( auto& sv : wrServices )
++	{
++		if ( sv.ready ) { continue; }
++		Entity* e = uidToEntity(sv.uid);
++		Stat* st = e ? e->getStats() : nullptr;
++		if ( st && e->skill[3] >= 2 )
++		{
++			sv.ready = true;
++			wrServiceStock(e, st, sv.kind);
++		}
++	}
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 534e78a4..ee337e40 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -138,6 +138,11 @@ namespace WR
+ 	// Rests: clicking a bed proposes a rest (long if the party has one left this floor, else short); every
+ 	// living player clicks the same bed to agree. Server only; restTick runs from livingWorldTick.
+ 	void restOnBed(int player, Entity* bed);
++	// The innkeeper's room: a guaranteed long rest for one player (no safety check, no interruption roll).
++	bool restStartInn(int player);
++	// Town services beside a village elder or in a town: smith, priest, sage (service shopkeepers) and an innkeeper.
++	void spawnTownServices(Entity* elder);
++	void townServicesTick();
+ 	extern bool restSleeping; // true while a rest puts players to sleep (no saving throw)
+ 	int kitACBonus(Stat* stats);                                          // fighter: Shield Wall
+ 	int kitDamage(Entity* attacker, Stat* attackerStats, Entity* target, int damage); // fighter, rogue
+-- 
+2.55.0
+
