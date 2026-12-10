@@ -77,7 +77,7 @@ SPRITE_MAP = {
     205: 151,   # ran-gic
     206: 152,   # wan-rit
 }
-ITEM_MAP = {int(k): v for k, v in json.load(open(os.path.join(TOOLS, "item_map.json"))).items()} \
+ITEM_MAP = {int(k): v for k, v in json.load(open(os.path.join(TOOLS, "item_map.json"), encoding="utf-8")).items()} \
     if os.path.isfile(os.path.join(TOOLS, "item_map.json")) else {}
 SPRITE_MAP.update({
     166: 116,   # symbol pedestal -> pedestal
@@ -221,23 +221,24 @@ def apply_patches(out):
         json_apply(target, delta)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         json.dump(target, open(dst, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    for rel in open(os.path.join(pdir, "wr_copies.txt")).read().split():
+    for rel in open(os.path.join(pdir, "wr_copies.txt"), encoding="utf-8").read().split():
         os.makedirs(os.path.dirname(os.path.join(out, rel)), exist_ok=True)
         shutil.copy2(os.path.join(WR, rel), os.path.join(out, rel))
     derived = os.path.join(pdir, "derived.json")
     if os.path.isfile(derived):
         import pngtint
         models_txt = os.path.join(out, "models/models.txt")
-        for d in json.load(open(derived))["derived"]:
+        for d in json.load(open(derived, encoding="utf-8"))["derived"]:
             dst = os.path.join(out, d["dst"])
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             make = pngtint.derive_vox if d["dst"].endswith(".vox") else pngtint.derive
-            make(os.path.join(GAME, d["src"]), dst, d["hue"], d.get("spread", 0.25), d.get("tint", 0.0))
+            make(os.path.join(GAME, d["src"]), dst, d["hue"], d.get("spread", 0.25), d.get("tint", 0.0),
+                 d.get("lighten", 0.0), d.get("desat", 0.0))
             if "model_index" in d:
                 lines = [l for l in open(models_txt, encoding="latin-1").read().replace("\r\n", "\n").split("\n") if l.strip()]
                 assert len(lines) == d["model_index"], f"{d['dst']}: next model index is {len(lines)}, engine expects {d['model_index']}"
                 lines.append(d["dst"])
-                open(models_txt, "w", encoding="latin-1").write("\n".join(lines) + "\n")
+                open(models_txt, "w", encoding="latin-1", newline="\n").write("\n".join(lines) + "\n")
     files = os.path.join(pdir, "files")
     if os.path.isdir(files):
         shutil.copytree(files, out, dirs_exist_ok=True)
@@ -271,7 +272,7 @@ def merge_mods(out):
                         if not hit:
                             text += f"\n{k} {v}#\n"
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
-                    open(dst, "w", encoding="utf-8").write(text)
+                    open(dst, "w", encoding="utf-8", newline="\n").write(text)
                     n_lang += len(changed)
                 elif f.endswith(".json") and os.path.exists(base):
                     delta = json_delta(json.load(open(base, encoding="utf-8")), json.load(open(src, encoding="utf-8")))
@@ -296,6 +297,12 @@ CAMPAIGN_MODS = [("3555910208", "prince_of_nightmares")]
 LOCAL_MODS = os.path.join(USER_DIR, "mods")
 
 
+def _force_remove(func, path, _exc):
+    """rmtree helper: files copied from Steam can be read-only, which makes rmtree fail on Windows."""
+    os.chmod(path, 0o700)
+    func(path)
+
+
 def build_campaign_mods(out):
     merged_sounds = read_list(f"{out}/sound/sounds.txt")[1]
     base_sounds = read_list(f"{GAME}/sound/sounds.txt")[1]
@@ -305,7 +312,7 @@ def build_campaign_mods(out):
             continue
         dst_root = os.path.join(LOCAL_MODS, folder)
         if os.path.isdir(dst_root):
-            shutil.rmtree(dst_root)
+            shutil.rmtree(dst_root, onerror=_force_remove)
         shutil.copytree(root, dst_root, ignore=shutil.ignore_patterns("barony.exe", "models.cache"))
         mod_sounds = read_list(os.path.join(root, "sound/sounds.txt"))[1]
         # the mod's list is an older base with some entries swapped: keep our full list, apply the swaps
@@ -315,7 +322,7 @@ def build_campaign_mods(out):
             if name.strip() and i < len(base_sounds) and name.strip() != base_sounds[i].strip():
                 sounds[i] = name.strip()
                 swaps += 1
-        open(os.path.join(dst_root, "sound/sounds.txt"), "w", encoding="latin-1").write("\n".join(s.rstrip("\r") for s in sounds))
+        open(os.path.join(dst_root, "sound/sounds.txt"), "w", encoding="latin-1", newline="\n").write("\n".join(s.rstrip("\r") for s in sounds))
         print(f"campaign mod {folder}: written to {dst_root} ({swaps} sound swaps)")
 
 
@@ -389,8 +396,11 @@ def main(out):
         shutil.copy2(f"{WR}/music/{f}", f"{out}/music/{f}")
     print(f"music: {len(wr_music)} WR tracks")
     # WR -> merged index tables, used when porting WR code (tools/port_monster.py)
-    json.dump({"tiles": tile_map, "models": model_map, "sounds": sound_map, "sprites": sprite_map},
-              open(os.path.join(TOOLS, "index_maps.json"), "w"))
+    try:  # development aid only; the tools folder of an installed package may be read-only
+        json.dump({"tiles": tile_map, "models": model_map, "sounds": sound_map, "sprites": sprite_map},
+                  open(os.path.join(TOOLS, "index_maps.json"), "w"))
+    except OSError:
+        pass
     forced = {s: {"model": model_map[m]} for s, m in FORCED_MODEL.items()}
     for s_, add in HEIGHT_ADD.items():
         forced.setdefault(s_, {})["height_add"] = add
@@ -444,6 +454,8 @@ def main(out):
     json.dump(report, open(f"{out}/convert-report.json", "w"), indent=1)
     print(f"maps: {len(report['converted'])} converted; unmapped WR entities: "
           f"{ {k: len(v) for k, v in report['unmapped_wr_entities'].items()} }")
+    import villages
+    villages.main(out)
     # the level generator loads rooms <set>00, <set>01, ... and stops at the first missing number
     sets = {}
     for d in (f"{out}/maps", f"{GAME}/maps"):

@@ -66,9 +66,10 @@ def write_png(path, w, h, pixels):
                            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def recolour(pixels, hue, spread=0.25, tint=0.0):
+def recolour(pixels, hue, spread=0.25, tint=0.0, lighten=0.0, desat=0.0):
     """Pull every pixel's hue towards `hue` (0-360), keeping `spread` of its distance from the image's average
-    hue; `tint` adds that much saturation to grey pixels (for the greyed-out icon states)."""
+    hue; `tint` adds that much saturation to grey pixels (for the greyed-out icon states). `lighten` moves every
+    pixel's brightness that share of the way to white and `desat` removes that share of saturation (pale fur)."""
     target = hue / 360.0
     hsv = [colorsys.rgb_to_hsv(r / 255, g / 255, b / 255) for r, g, b, _ in pixels]
     coloured = [hh for hh, s, v in hsv if s > 0.15 and v > 0.1]
@@ -78,22 +79,24 @@ def recolour(pixels, hue, spread=0.25, tint=0.0):
         d = ((hh - mean + 0.5) % 1.0) - 0.5
         nh = (target + d * spread) % 1.0
         ns = max(s, tint) if s < 0.15 else s
-        r, g, b = colorsys.hsv_to_rgb(nh, min(ns, 1.0), v)
+        ns = ns * (1.0 - desat)
+        nv = v + (1.0 - v) * lighten
+        r, g, b = colorsys.hsv_to_rgb(nh, min(ns, 1.0), nv)
         out.append((round(r * 255), round(g * 255), round(b * 255), a))
     return out
 
 
-def derive(src, dst, hue, spread=0.25, tint=0.0):
+def derive(src, dst, hue, spread=0.25, tint=0.0, lighten=0.0, desat=0.0):
     w, h, px = read_png(src)
-    write_png(dst, w, h, recolour(px, hue, spread, tint))
+    write_png(dst, w, h, recolour(px, hue, spread, tint, lighten, desat))
 
 
-def derive_vox(src, dst, hue, spread=0.25, tint=0.0):
+def derive_vox(src, dst, hue, spread=0.25, tint=0.0, lighten=0.0, desat=0.0):
     """Recolour a Barony .vox model (sizes, voxel grid, 256x RGB palette on a 0-63 scale)."""
     data = bytearray(open(src, "rb").read())
     pal = data[-768:]
     pixels = [(min(255, pal[i] * 4), min(255, pal[i + 1] * 4), min(255, pal[i + 2] * 4), 255) for i in range(0, 768, 3)]
-    out = recolour(pixels, hue, spread, tint)
+    out = recolour(pixels, hue, spread, tint, lighten, desat)
     for n, (r, g, b, _) in enumerate(out):
         pal[n * 3:n * 3 + 3] = bytes((r // 4, g // 4, b // 4))
     data[-768:] = pal

@@ -89,6 +89,55 @@
    "hue": 95,
    "spread": 0.15,
    "model_index": 2796
+  },
+  {
+   "dst": "items/images/YetiMantle.png",
+   "src": "items/images/Cloak1.png",
+   "hue": 195,
+   "spread": 0.2,
+   "tint": 0.35,
+   "lighten": 0.45,
+   "desat": 0.55
+  },
+  {
+   "dst": "models/items/YetiMantle.vox",
+   "src": "models/items/Cloak1.vox",
+   "hue": 195,
+   "spread": 0.2,
+   "tint": 0.35,
+   "model_index": 2797,
+   "lighten": 0.45,
+   "desat": 0.55
+  },
+  {
+   "dst": "items/images/BloodstoneAmulet.png",
+   "src": "items/images/Amulet1.png",
+   "hue": 0,
+   "spread": 0.12,
+   "tint": 0.2
+  },
+  {
+   "dst": "models/items/BloodstoneAmulet.vox",
+   "src": "models/items/Amulet1.vox",
+   "hue": 0,
+   "spread": 0.12,
+   "tint": 0.2,
+   "model_index": 2798
+  },
+  {
+   "dst": "items/images/ForemanGoggles.png",
+   "src": "items/images/mask_eyepro.png",
+   "hue": 38,
+   "spread": 0.1,
+   "tint": 0.5
+  },
+  {
+   "dst": "models/items/ForemanGoggles.vox",
+   "src": "models/items/mask_eyepro.vox",
+   "hue": 38,
+   "spread": 0.1,
+   "tint": 0.5,
+   "model_index": 2799
   }
  ]
 }
