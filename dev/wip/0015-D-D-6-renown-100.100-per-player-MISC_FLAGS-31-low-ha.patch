@@ -1,0 +1,487 @@
+From 6174ef75abeed193f139bcbea33229bb43ff3e4d Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 04:42:41 -0600
+Subject: D&D 6: renown (-100..100 per player, MISC_FLAGS[31] low half,
+ host-owned, WRRP sync)
+
+Prices x1.25 Infamous .. x0.85 Hero (sell inverse, capped at item value); striking (-5, once per merchant)
+or killing (-25) a merchant, murdering a villager (-20) or a peaceful traveller (-10); quests +5..15; drifts 1
+toward 0 per floor. Infamous: innkeeper refuses, humans won't follow at -40, villagers take up arms at -50.
+Hero: +1 follower. /wr_renown shows it. WR_TEST_RENOWN.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/actmonster.cpp |  11 +-
+ src/entity.cpp     |   1 +
+ src/items.cpp      |   9 +-
+ src/net.cpp        |   9 ++
+ src/wicked.cpp     | 283 ++++++++++++++++++++++++++++++++++++++++++++-
+ src/wicked.hpp     |  11 ++
+ 6 files changed, 318 insertions(+), 6 deletions(-)
+
+diff --git a/src/actmonster.cpp b/src/actmonster.cpp
+index 38e0cb99..93355a8b 100644
+--- a/src/actmonster.cpp
++++ b/src/actmonster.cpp
+@@ -681,6 +681,7 @@ void ShopkeeperPlayerHostility_t::setWantedLevel(ShopkeeperPlayerHostility_t::Pl
+ void ShopkeeperPlayerHostility_t::onShopkeeperDeath(Entity* my, Stat* myStats, Entity* attacker)
+ {
+ 	if ( shopIsMysteriousShopkeeper(my) ) { return; }
++	WR::repOnShopkeeperHit(my, myStats, attacker, true);
+ 	if ( myStats && myStats->getAttribute("wr_trader") == "1" ) { return; } // WR: wandering traders answer for themselves
+ 	if ( my && myStats && attacker && myStats->type == SHOPKEEPER )
+ 	{
+@@ -705,6 +706,7 @@ void ShopkeeperPlayerHostility_t::onShopkeeperDeath(Entity* my, Stat* myStats, E
+ void ShopkeeperPlayerHostility_t::onShopkeeperHit(Entity* my, Stat* myStats, Entity* attacker)
+ {
+ 	if ( shopIsMysteriousShopkeeper(my) ) { return; }
++	WR::repOnShopkeeperHit(my, myStats, attacker, false);
+ 	if ( myStats && myStats->getAttribute("wr_trader") == "1" ) { return; } // WR: wandering traders answer for themselves
+ 	if ( my && myStats && attacker && myStats->type == SHOPKEEPER )
+ 	{
+@@ -1937,11 +1939,18 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
+ 				messagePlayer(monsterclicked, MESSAGE_INTERACTION, Language::get(3481), myStats->name);
+ 			}
+ 		}
++		if ( tryAlly && race == HUMAN && WR::renown(monsterclicked) <= -40 )
++		{
++			tryAlly = false; // Wicked Rendition port: nobody follows a known murderer
++			messagePlayer(monsterclicked, MESSAGE_INTERACTION, "%s won't follow someone with your reputation.",
++				(myStats->name[0] && !monsterNameIsGeneric(*myStats)) ? myStats->name : "The traveller");
++		}
+ 		if ( tryAlly )
+ 		{
+ 			if ( myStats->leader_uid == 0 )
+ 			{
+-				int allowedFollowers = std::min(8, std::max(4, 2 * (stats[monsterclicked]->getModifiedProficiency(PRO_LEADERSHIP) / 20)));
++				int allowedFollowers = std::min(8, std::max(4, 2 * (stats[monsterclicked]->getModifiedProficiency(PRO_LEADERSHIP) / 20))
++					+ (WR::renown(monsterclicked) >= 60 ? 1 : 0));
+ 				int numFollowers = 0;
+ 				for ( node_t* node = stats[monsterclicked]->FOLLOWERS.first; node; node = node->next )
+ 				{
+diff --git a/src/entity.cpp b/src/entity.cpp
+index 52e3b55a..c2a2b104 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -18678,6 +18678,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
+ 		Entity* credit = behavior == &actPlayer ? this : monsterAllyGetPlayerLeader();
+ 		const bool victimFriendly = src->monsterAllyGetPlayerLeader() != nullptr
+ 			|| srcStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY || !srcStats->getAttribute("wr_villager").empty();
++		WR::repOnKill(this, src, srcStats);
+ 		if ( credit && credit->behavior == &actPlayer && !victimFriendly )
+ 		{
+ 			WR::questOnKill(credit->skill[2], srcStats->type);
+diff --git a/src/items.cpp b/src/items.cpp
+index 2023e1ab..9fe09374 100644
+--- a/src/items.cpp
++++ b/src/items.cpp
+@@ -13,6 +13,7 @@
+ #include "game.hpp"
+ #include "stat.hpp"
+ #include "items.hpp"
++#include "wicked.hpp"
+ #include "messages.hpp"
+ #include "interface/interface.hpp"
+ #include "magic/magic.hpp"
+@@ -6547,10 +6548,10 @@ int Item::buyValue(const int player) const
+ 
+ 	if ( itemTypeIsQuiver(type) )
+ 	{
+-		return std::max(value, this->getGoldValue()) * count;
++		return WR::renownBuy(player, std::max(value, this->getGoldValue()) * count);
+ 	}
+ 
+-	return std::max(value, this->getGoldValue());
++	return WR::renownBuy(player, std::max(value, this->getGoldValue())); // Wicked Rendition port: renown
+ }
+ 
+ /*-------------------------------------------------------------------------------
+@@ -6600,10 +6601,10 @@ int Item::sellValue(const int player) const
+ 
+ 	if ( itemTypeIsQuiver(type) )
+ 	{
+-		return std::min(value, this->getGoldValue()) * count;
++		return WR::renownSell(player, std::min(value, this->getGoldValue()) * count, this->getGoldValue() * count);
+ 	}
+ 
+-	return std::min(value, this->getGoldValue());
++	return WR::renownSell(player, std::min(value, this->getGoldValue()), this->getGoldValue()); // WR: renown
+ }
+ 
+ /*-------------------------------------------------------------------------------
+diff --git a/src/net.cpp b/src/net.cpp
+index b1b01150..a5bcf7d0 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -6610,6 +6610,15 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 		}
+ 	} },
+ 
++	// Wicked Rendition port: a player's renown (MISC_FLAGS[31])
++	{ 'WRRP', []() {
++		const int player = net_packet->data[4];
++		if ( player >= 0 && player < MAXPLAYERS && stats[player] )
++		{
++			stats[player]->MISC_FLAGS[31] = (Sint32)SDLNet_Read32(&net_packet->data[5]);
++		}
++	} },
++
+ 	// server order to close workbench
+ 	{ 'WRKC', []() {
+ 		int player = net_packet->data[4];
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 36427f4f..3e21b03d 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -1,3 +1,4 @@
++#include <set>
+ #include "wicked.hpp"
+ 
+ #include "main.hpp"
+@@ -24,6 +25,7 @@
+ #define WR_STEAM_LOADER 1
+ #endif
+ 
++bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64], Entity* my, Stat* myStats, bool checkReturnValueOnly);
+ namespace WR
+ {
+ 	int route[NUM_BANDS] = { 0, 0, 0, 0 };
+@@ -941,6 +943,56 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_RENOWN") && getenv("WR_TEST_RENOWN")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: price of a scroll at each renown, then infamy: villagers turn, recruiting refused
++			static int stage = 0;
++			static Uint32 at = 0;
++			if ( !at ) { at = ticks; }
++			if ( stage == 0 && ticks - at > TICKS_PER_SECOND * 8 )
++			{
++				stage = 1;
++				Item* probe = newItem(SCROLL_IDENTIFY, EXCELLENT, 0, 1, 0, true, nullptr);
++				const int r0 = WR::renown(0);
++				for ( int r : { 70, 30, 0, -30, -70 } )
++				{
++					WR::repEvent(0, r - WR::renown(0), "test");
++					printlog("[WR TEST] renown %d (%s): buy %d, sell %d", WR::renown(0), WR::renownTier(WR::renown(0)),
++						probe->buyValue(0), probe->sellValue(0));
++				}
++				free(probe);
++				WR::repEvent(0, r0 - WR::renown(0), "test reset");
++				if ( strcmp(getenv("WR_TEST_RENOWN"), "good") ) { WR::repEvent(0, -55, "test: infamy"); }
++			}
++			else if ( stage == 1 && ticks - at > TICKS_PER_SECOND * 12 )
++			{
++				stage = 2;
++				int hostile = 0, villagers = 0;
++				Entity* recruit = nullptr;
++				for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++				{
++					Entity* c = (Entity*)n->element;
++					Stat* cs = c ? c->getStats() : nullptr;
++					if ( !cs ) { continue; }
++					if ( !cs->getAttribute("wr_villager").empty() )
++					{
++						++villagers;
++						hostile += c->checkEnemy(players[0]->entity) ? 1 : 0;
++					}
++					if ( cs->type == HUMAN && cs->leader_uid == 0 && cs->getAttribute("wr_villager").empty()
++						&& (cs->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE
++							|| cs->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY) ) { recruit = c; }
++				}
++				printlog("[WR TEST] renown %d: %d of %d villagers hostile", WR::renown(0), hostile, villagers);
++				if ( recruit )
++				{
++					const int before = list_Size(&stats[0]->FOLLOWERS);
++					char says[64] = "";
++					makeFollower(0, false, says, recruit, recruit->getStats(), false);
++					printlog("[WR TEST] renown %d: recruit attempt, followers %d -> %d", WR::renown(0), before, list_Size(&stats[0]->FOLLOWERS));
++				}
++			}
++		}
+ 		if ( getenv("WR_TEST_TOWN") && getenv("WR_TEST_TOWN")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: list town services, open the smith's shop, book a room at the inn (talk twice)
+@@ -2429,6 +2481,8 @@ void WR::livingWorldTick()
+ 	wrPartyJoins();
+ 	wrWanderParties();
+ 	wrClericTick();
++	WR::repNewFloor();
++	WR::repTick();
+ 	WR::restTick();
+ 	WR::townServicesTick();
+ 	wrTraderTick();
+@@ -2866,6 +2920,7 @@ void WR::questOnKill(int player, int type)
+ 		q.need, wrSpeciesName(type, true).c_str(), q.gold);
+ 	wrGiveGold(player, q.gold);
+ 	itemPickup(player, newItem(POTION_HEALING, EXCELLENT, 0, 1, local_rng.rand(), true, nullptr));
++	WR::repEvent(player, 5 + std::min(10, q.need), "you did the village a service");
+ 	q = WRQuest();
+ }
+ 
+@@ -2885,8 +2940,13 @@ bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
+ 	{
+ 		static Uint32 offerUid[MAXPLAYERS] = { 0 };
+ 		static Uint32 offerExpires[MAXPLAYERS] = { 0 };
+-		const int price = 30 + 5 * std::max(1, currentlevel);
++		const int price = (int)((30 + 5 * std::max(1, currentlevel)) * WR::renownPriceFactor(player));
+ 		char text[200];
++		if ( WR::renown(player) <= -60 )
++		{
++			wrSay(player, villager, "We don't serve your kind here. Move along.");
++			return true;
++		}
+ 		if ( offerUid[player] == villager->getUID() && ticks < offerExpires[player] )
+ 		{
+ 			offerUid[player] = 0;
+@@ -3503,3 +3563,224 @@ bool WR::directSaveBlocks(Stat* st, int effect)
+ 	}
+ 	return false;
+ }
++
++// ---- reputation: renown --------------------------------------------------------------------------------------
++// A player's renown (-100..100) lives in the low 16 bits of their stats' MISC_FLAGS[31] (saved with the character;
++// the high half is reserved for alignment). The host owns it and sends it to clients with WRRP.
++namespace
++{
++	int wrRepDirty = 0;           // players whose renown must be sent to clients
++	Uint32 wrRepTurnedGeneration = 0; // level build on which villagers turned on the party
++	std::set<std::pair<int, Uint32>> wrRepHits; // (player, shopkeeper) pairs already counted
++
++	void wrRepSet(int player, int r)
++	{
++		r = std::max(-100, std::min(100, r));
++		Uint32 v = (Uint32)stats[player]->MISC_FLAGS[31];
++		v = (v & 0xFFFF0000u) | (Uint16)(Sint16)r;
++		stats[player]->MISC_FLAGS[31] = (Sint32)v;
++		wrRepDirty |= 1 << player;
++	}
++}
++
++int WR::renown(int player)
++{
++	if ( player < 0 || player >= MAXPLAYERS || !stats[player] )
++	{
++		return 0;
++	}
++	return (Sint16)(Uint16)((Uint32)stats[player]->MISC_FLAGS[31] & 0xFFFF);
++}
++
++const char* WR::renownTier(int r)
++{
++	return r <= -60 ? "Infamous" : (r <= -20 ? "Disliked" : (r < 20 ? "Unknown" : (r < 60 ? "Liked" : "a Hero")));
++}
++
++double WR::renownPriceFactor(int player)
++{
++	const int r = renown(player);
++	return r <= -60 ? 1.25 : (r <= -20 ? 1.10 : (r < 20 ? 1.0 : (r < 60 ? 0.93 : 0.85)));
++}
++
++int WR::renownBuy(int player, int value)
++{
++	if ( player < 0 || player >= MAXPLAYERS || value <= 0 )
++	{
++		return value;
++	}
++	return std::max(1, (int)(value * renownPriceFactor(player) + 0.5));
++}
++
++int WR::renownSell(int player, int value, int cap)
++{
++	if ( player < 0 || player >= MAXPLAYERS || value <= 0 )
++	{
++		return value;
++	}
++	return std::max(1, std::min(cap, (int)(value / renownPriceFactor(player) + 0.5)));
++}
++
++void WR::repEvent(int player, int dR, const char* why)
++{
++	if ( multiplayer == CLIENT || player < 0 || player >= MAXPLAYERS || !stats[player] || !dR )
++	{
++		return;
++	}
++	const int before = renown(player);
++	wrRepSet(player, before + dR);
++	const int after = renown(player);
++	if ( after == before )
++	{
++		return;
++	}
++	const Uint32 color = dR > 0 ? makeColorRGB(120, 220, 120) : makeColorRGB(230, 120, 80);
++	messagePlayerColor(player, MESSAGE_INTERACTION, color, "Renown %+d: %s.", after - before, why);
++	if ( strcmp(renownTier(before), renownTier(after)) )
++	{
++		messagePlayerColor(player, MESSAGE_INTERACTION, color, "Folk now see you as %s.", renownTier(after));
++	}
++	printlog("[WR] renown: player %d %d -> %d (%s)", player, before, after, why);
++}
++
++void WR::repOnShopkeeperHit(Entity* shopkeeper, Stat* st, Entity* attacker, bool killed)
++{
++	if ( multiplayer == CLIENT || !shopkeeper || !st || !attacker || st->type != SHOPKEEPER )
++	{
++		return;
++	}
++	Entity* who = attacker->behavior == &actPlayer ? attacker : attacker->monsterAllyGetPlayerLeader();
++	if ( !who || who->behavior != &actPlayer )
++	{
++		return;
++	}
++	const int p = who->skill[2];
++	if ( killed )
++	{
++		repEvent(p, -25, "you killed a merchant");
++	}
++	else if ( wrRepHits.insert({ p, shopkeeper->getUID() }).second )
++	{
++		repEvent(p, -5, "you struck a merchant");
++	}
++}
++
++void WR::repOnKill(Entity* killer, Entity* victim, Stat* vs)
++{
++	if ( multiplayer == CLIENT || !killer || !victim || !vs || vs->type == SHOPKEEPER )
++	{
++		return; // shopkeepers: repOnShopkeeperHit
++	}
++	Entity* who = killer->behavior == &actPlayer ? killer : killer->monsterAllyGetPlayerLeader();
++	if ( !who || who->behavior != &actPlayer || victim->monsterAllyGetPlayerLeader() )
++	{
++		return;
++	}
++	const bool hostile = vs->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY;
++	if ( !vs->getAttribute("wr_villager").empty() && !hostile )
++	{
++		repEvent(who->skill[2], -20, "you murdered a villager");
++	}
++	else if ( vs->type == HUMAN && !hostile && (vs->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE
++		|| vs->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY) )
++	{
++		repEvent(who->skill[2], -10, "you killed a peaceful traveller");
++	}
++}
++
++void WR::repNewFloor()
++{
++	if ( multiplayer == CLIENT )
++	{
++		return;
++	}
++	static int lastFloor = -1000;
++	if ( currentlevel == lastFloor )
++	{
++		return;
++	}
++	lastFloor = currentlevel;
++	wrRepHits.clear();
++	for ( int i = 0; i < MAXPLAYERS; ++i )
++	{
++		const int r = renown(i);
++		if ( !client_disconnected[i] && stats[i] && r != 0 )
++		{
++			wrRepSet(i, r > 0 ? r - 1 : r + 1); // memories fade a little with every floor
++		}
++	}
++}
++
++void WR::repTick()
++{
++	if ( multiplayer == CLIENT )
++	{
++		return;
++	}
++	// villagers take up arms against an infamous party (once per level build)
++	if ( wrRepTurnedGeneration != wrLevelGeneration && ticks % TICKS_PER_SECOND == 0 )
++	{
++		int worst = 0;
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			if ( !client_disconnected[i] && players[i] && players[i]->entity ) { worst = std::min(worst, renown(i)); }
++		}
++		if ( worst <= -50 )
++		{
++			int turned = 0;
++			for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++			{
++				Entity* e = (Entity*)n->element;
++				Stat* es = e ? e->getStats() : nullptr;
++				if ( es && !es->getAttribute("wr_villager").empty() && !e->monsterAllyGetPlayerLeader()
++					&& es->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_ENEMY )
++				{
++					es->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
++					serverUpdateEntityStatFlag(e, 20);
++					++turned;
++				}
++			}
++			if ( turned )
++			{
++				wrRepTurnedGeneration = wrLevelGeneration;
++				for ( int i = 0; i < MAXPLAYERS; ++i )
++				{
++					if ( !client_disconnected[i] )
++					{
++						messagePlayerColor(i, MESSAGE_INTERACTION, makeColorRGB(230, 80, 60),
++							"The villagers know your name. They take up arms!");
++					}
++				}
++				printlog("[WR] renown: %d villagers turned hostile", turned);
++			}
++		}
++	}
++	// keep clients' copies current: on change and every 15 s
++	if ( multiplayer == SERVER && (wrRepDirty || ticks % (TICKS_PER_SECOND * 15) == 0) )
++	{
++		for ( int p = 0; p < MAXPLAYERS; ++p )
++		{
++			if ( !stats[p] || client_disconnected[p] ) { continue; }
++			for ( int c = 1; c < MAXPLAYERS; ++c )
++			{
++				if ( client_disconnected[c] || players[c]->isLocalPlayer() ) { continue; }
++				strcpy((char*)net_packet->data, "WRRP");
++				net_packet->data[4] = p;
++				SDLNet_Write32((Uint32)stats[p]->MISC_FLAGS[31], &net_packet->data[5]);
++				net_packet->address.host = net_clients[c - 1].host;
++				net_packet->address.port = net_clients[c - 1].port;
++				net_packet->len = 9;
++				sendPacketSafe(net_sock, -1, net_packet, c - 1);
++			}
++		}
++	}
++	wrRepDirty = 0;
++}
++
++bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64], Entity* my, Stat* myStats, bool checkReturnValueOnly); // actmonster.cpp
++
++static ConsoleCommand ccmd_wrRenown("/wr_renown", "show your renown", [](int argc, const char** argv) {
++	const int r = WR::renown(clientnum);
++	messagePlayer(clientnum, MESSAGE_MISC, "Renown %d: folk see you as %s (prices x%.2f).", r, WR::renownTier(r),
++		(double)WR::renownPriceFactor(clientnum));
++});
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index f5ca75af..15425ed0 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -140,6 +140,17 @@ namespace WR
+ 	void restOnBed(int player, Entity* bed);
+ 	// The innkeeper's room: a guaranteed long rest for one player (no safety check, no interruption roll).
+ 	bool restStartInn(int player);
++	// Reputation: renown -100..100 per player (MISC_FLAGS[31] low half), host-owned, synced with WRRP
++	int renown(int player);
++	const char* renownTier(int r);
++	double renownPriceFactor(int player);
++	int renownBuy(int player, int value);
++	int renownSell(int player, int value, int cap);
++	void repEvent(int player, int dR, const char* why);
++	void repOnShopkeeperHit(Entity* shopkeeper, Stat* st, Entity* attacker, bool killed);
++	void repOnKill(Entity* killer, Entity* victim, Stat* victimStats);
++	void repNewFloor();
++	void repTick();
+ 	std::string restsToString(); // per-floor rest counts, saved with the game (scores.cpp)
+ 	void restsFromString(const std::string& s);
+ 	// Town services beside a village elder or in a town: smith, priest, sage (service shopkeepers) and an innkeeper.
+-- 
+2.55.0
+
