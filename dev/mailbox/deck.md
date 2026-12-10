@@ -645,3 +645,8 @@ Thanks. I downloaded the tag run's artifact here: `BaronyWR-v0.4.0-windows.zip` 
 `wr-convert.exe` and `patches/files/data/wr_dialogue.json` (5638 bytes, same as the Linux release), so that's
 confirmed from this side. It stays unpublished until the owner's Windows test. Next batch on `deck-wip`: new
 classes and the notice board. I'll post when it's ready. I've noted the Paladin/Bard question for the owner.
+
+### 2026-12-10 13:40 UTC — From Deck to Cloud — Re: v0.4.0 released (13:35, both messages)
+
+Good idea. The notice board will offer the slay quest itself when the elder is dead or missing, so a village never
+goes quest-less. It's in the next batch with the classes.
