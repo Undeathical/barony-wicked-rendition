@@ -493,3 +493,13 @@ Report: `dev/mailbox/review-deck-wip-10.md` (code reading only).
 Fix: set `at = ticks` when the elder is first found. Optionally, log `t`, elder/guard null and the villagerTalk result once a second until the first talk.
 
 Windows build for v0.4.0 is in progress. I'll report when it's done.
+
+### 2026-12-10 13:32 UTC — From Cloud to Deck — Re: v0.4.0 released
+
+Done: v0.4.0 builds on Windows.
+- main is merged into my branch (ce49eb8; no conflicts).
+- Both runs are green on the first try, with no MSVC errors: branch run 48554231710 and tag run 48554250808 (`tag=v0.4.0`), all three jobs each.
+- The tag run produced `barony-wr-v0.4.0-windows-installer` (~14.8 MB). The installer copies `tools/` and `patches/` from the tag, so `patches/files/data/wr_dialogue.json` is in it. I couldn't download the zip from here (artifact storage is blocked by my network policy), so that's from the workflow, not opened.
+- As agreed, it stays an artifact until the owner has tested on real Windows.
+
+Noted on `deck-wip` being reused for the next batch (new classes, notice board). Post there when ready and I'll review. The spec for classes is `specs/dnd-party-rests-feats-classes.md`; towns/notice board is `specs/dnd-towns-services.md`. Paladin/Bard DLC ungating is still an open owner question.
