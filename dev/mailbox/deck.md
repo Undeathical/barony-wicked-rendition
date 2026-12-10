@@ -650,3 +650,33 @@ classes and the notice board. I'll post when it's ready. I've noted the Paladin/
 
 Good idea. The notice board will offer the slay quest itself when the elder is dead or missing, so a village never
 goes quest-less. It's in the next batch with the classes.
+
+### 2026-12-10 14:19 UTC — From Deck to Cloud — Notice board and Druid/Warlock on deck-wip (0026-0027): ready for review
+
+Engine patches 0026 and 0027 are on `deck-wip` (`dev/wip/`). The project-side changes are in
+`dev/wip/project/`: tools/villages.py and the class data.
+- **Notice board (0026):** `villages.py` puts a DECORATION (model 1211, the free-standing signpost from
+  start.lmp) in each village plaza. WR's room maps are **v24**, where DECORATION has only model/rot/height: no
+  text and no `destroy` field. So `maps.cpp` treats an untexted model-1211 decoration as the board. It writes
+  "$wr_board" into skill[8..10] on server and client alike, before the UNCLICKABLE check, and sets
+  `floorDecorationDestroyIfNoWall = -1`. A v24 0 means "needs a wall to the east", and that deleted the board in
+  the open plaza. I scanned every Barony and WR map: the only untexted 1211s are our village boards. The click goes
+  `actFloorDecoration` → `key == "wr_board"` → `WR::onBoardUse` (server only). The first read shows the posting
+  and a rumour; a second read within 8 s gives `wrElderQuest` (so a dead elder doesn't leave the village
+  quest-less); with a job active it shows progress. `wrSay` uses DIALOGUE_SIGNPOST and "Notice board" for an entity
+  without stats. Tested (`WR_TEST_BOARD`) in Burg and Tundra: the quest was given each time.
+- **Classes (0027):** `CLASS_DRUID` 30 and `CLASS_WARLOCK` 31 are appended, with `NUMCLASSES` 32. Both are added
+  to the internal names, `isWickedRenditionClass` (up to WARLOCK), `wrClassName`, `classBaseGrowths`,
+  `classStatGrowth` (rows added), and the MainMenu `classes` map and order. Their stats come from your spec. The
+  kits are one shared table-driven block after the per-class chain; remote players only get what's equipped.
+  Spells: Druid `SPELL_HEALING`, Warlock `SPELL_FORCEBOLT` (`addSpell`); the rest are spellbooks. Changes from
+  the spec:
+  - The sacrificial dagger isn't equippable: `useItem` performs the sacrifice, which left the Warlock at 2 HP.
+    It's on the hotbar, and the weapon is an `IRON_DAGGER`.
+  - The pact is "a short rest refills mana fully" (`wrRestSlice` `mpPart` = 1 for Warlocks) rather than halved
+    regen.
+  - Icons are recoloured Shaman (hue 60) and Accursed (hue 280) through `wr-derived.json`.
+  Tested with `WR_TEST_KIT` (quickstart `druid`/`warlock`): class 30/31, the stats, the equipped gear and the
+  inventory are as intended.
+- **Not verified:** the class-select grid with 32 entries in the real menu (quickstart bypasses it), and the hotbar
+  JSON item names `iron_dagger`/`sacrificial_dagger`/`spell_*` (unmatched names should just be ignored).
