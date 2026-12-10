@@ -1,0 +1,148 @@
+From 826a8804607e187736189608a94ecfb1fdead1c8 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 06:05:18 -0600
+Subject: Fixes from Cloud's fifth review: offers resent to (re)joining clients
+ and dropped for empty slots; a failed auto-pick drops the offer (no message
+ spam); the living world waits on the single-player pause menu; /feat
+ validates N and P; Durable works with hunger off and for automatons; WRFO
+ only for this client
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/net.cpp    |  2 +-
+ src/wicked.cpp | 38 +++++++++++++++++++++++++++++++++-----
+ 2 files changed, 34 insertions(+), 6 deletions(-)
+
+diff --git a/src/net.cpp b/src/net.cpp
+index 69fdd999..8a54ce58 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -6613,7 +6613,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 	// Wicked Rendition port: the feats offered to this client (three ids, 255 = none)
+ 	{ 'WRFO', []() {
+ 		const int player = net_packet->data[4];
+-		if ( player >= 0 && player < MAXPLAYERS )
++		if ( net_packet->len >= 8 && player == clientnum )
+ 		{
+ 			WR::featOfferReceived(player, net_packet->data[5], net_packet->data[6], net_packet->data[7]);
+ 		}
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 30a692f5..7d5fd850 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -2486,6 +2486,10 @@ void WR::livingWorldTick()
+ 	{
+ 		return;
+ 	}
++	if ( gamePaused && !(multiplayer && !client_disconnected[0]) )
++	{
++		return; // single-player pause menu: the world (and its timers) waits
++	}
+ 	static Uint32 seenGeneration = 0;
+ 	static Uint32 levelSeenAt = 0;
+ 	static bool rolled = true;
+@@ -3920,6 +3924,7 @@ namespace
+ 		messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(240, 200, 90), "%s", text); // forwarded to clients
+ 	}
+ 
++	void wrFeatSendOffer(int player);
+ 	void wrFeatAnnounce(int player)
+ 	{
+ 		const auto& o = wrFeatOffers[player];
+@@ -3932,6 +3937,12 @@ namespace
+ 			wrFeatTell(player, line);
+ 		}
+ 		wrFeatTell(player, "(If you don't choose, you'll take the first on the next floor.)");
++		wrFeatSendOffer(player);
++	}
++
++	void wrFeatSendOffer(int player)
++	{
++		const auto& o = wrFeatOffers[player];
+ 		if ( multiplayer == SERVER && player > 0 && !players[player]->isLocalPlayer() && !client_disconnected[player] )
+ 		{
+ 			strcpy((char*)net_packet->data, "WRFO");
+@@ -3973,6 +3984,7 @@ void WR::chooseFeat(int player, int option)
+ 	const int feat = o.options[option];
+ 	if ( feat < 0 || featsPending(player) <= 0 || hasFeat(stats[player], feat) )
+ 	{
++		o = WRFeatOffer(); // a stale offer: drop it (a fresh one comes if a pick is still owed)
+ 		wrFeatTell(player, "There's no feat waiting to be chosen.");
+ 		return;
+ 	}
+@@ -4022,7 +4034,8 @@ void WR::featTick()
+ 	if ( multiplayer == CLIENT || intro ) { return; }
+ 	for ( int p = 0; p < MAXPLAYERS; ++p )
+ 	{
+-		if ( client_disconnected[p] || !stats[p] || !players[p] || !players[p]->entity ) { continue; }
++		if ( client_disconnected[p] ) { wrFeatOffers[p] = WRFeatOffer(); continue; }
++		if ( !stats[p] || !players[p] || !players[p]->entity ) { continue; }
+ 		auto& o = wrFeatOffers[p];
+ 		const int pending = featsPending(p);
+ 		if ( pending <= 0 ) { o = WRFeatOffer(); continue; }
+@@ -4052,6 +4065,10 @@ void WR::featTick()
+ 	for ( int i = 1; i < MAXPLAYERS; ++i ) { clientsNow |= client_disconnected[i] ? 0 : (1 << i); }
+ 	if ( seenGeneration != wrLevelGeneration || clientsNow != seenClients || ticks % (TICKS_PER_SECOND * 15) == 0 )
+ 	{
++		if ( clientsNow != seenClients )
++		{
++			for ( int p = 1; p < MAXPLAYERS; ++p ) { wrFeatSendOffer(p); } // (re)joined clients get their open offer
++		}
+ 		seenGeneration = wrLevelGeneration;
+ 		seenClients = clientsNow;
+ 		wrFeatDirty = (1 << MAXPLAYERS) - 1;
+@@ -4063,7 +4080,7 @@ void WR::featTick()
+ 		{
+ 			Stat* st = stats[p];
+ 			if ( !client_disconnected[p] && st && players[p] && players[p]->entity && st->HP > 0 && st->HP < st->MAXHP
+-				&& st->HUNGER > 250 && hasFeat(st, FEAT_DURABLE) )
++				&& (st->HUNGER > 250 || !(svFlags & SV_FLAG_HUNGER) || st->type == AUTOMATON) && hasFeat(st, FEAT_DURABLE) )
+ 			{
+ 				players[p]->entity->modHP(1);
+ 			}
+@@ -4100,13 +4117,18 @@ static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3 (spli
+ 	if ( argc >= 3 )
+ 	{
+ 		const int p = atoi(argv[2]) - 1;
+-		if ( p >= 0 && p < MAXPLAYERS && players[p] && players[p]->isLocalPlayer() ) { who = p; }
++		if ( multiplayer == CLIENT || p < 0 || p >= MAXPLAYERS || !players[p] || !players[p]->isLocalPlayer() )
++		{
++			messagePlayer(clientnum, MESSAGE_MISC, "/feat N P: P must be a split-screen player on this machine (1-%d).", MAXPLAYERS);
++			return;
++		}
++		who = p;
+ 	}
+ 	if ( argc < 2 )
+ 	{
+ 		for ( int k = 0; k < 3; ++k )
+ 		{
+-			const int f = wrFeatOffers[clientnum].options[k];
++			const int f = wrFeatOffers[who].options[k];
+ 			if ( f >= 0 ) { messagePlayer(clientnum, MESSAGE_MISC, "  %d. %s: %s", k + 1, wrFeats[f].name, wrFeats[f].text); }
+ 		}
+ 		std::string have;
+@@ -4118,7 +4140,12 @@ static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3 (spli
+ 			WR::featsPending(clientnum));
+ 		return;
+ 	}
+-	const int option = std::max(0, std::min(2, atoi(argv[1]) - 1));
++	const int option = atoi(argv[1]) - 1;
++	if ( option < 0 || option > 2 )
++	{
++		messagePlayer(clientnum, MESSAGE_MISC, "Choose with /feat 1, /feat 2 or /feat 3.");
++		return;
++	}
+ 	if ( multiplayer == CLIENT )
+ 	{
+ 		const int feat = wrFeatOffers[clientnum].options[option];
+@@ -4130,6 +4157,7 @@ static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3 (spli
+ 		strcpy((char*)net_packet->data, "WRFC");
+ 		net_packet->data[4] = clientnum;
+ 		net_packet->data[5] = (Uint8)feat;
++		wrFeatOffers[clientnum] = WRFeatOffer(); // the host answers; the old offer isn't valid any more
+ 		net_packet->address.host = net_server.host;
+ 		net_packet->address.port = net_server.port;
+ 		net_packet->len = 6;
+-- 
+2.55.0
+
