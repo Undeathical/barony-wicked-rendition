@@ -8,6 +8,7 @@ against Barony be0e3aa2 + the v0.3.0 patch. This is code reading only; nothing w
 - `dnd-rolls-and-checks.md`: visible d20 rolls where the game really rolls, skill checks (`WR::skillCheck`), roll messages.
 - `dnd-reputation-dialogue-quests.md`: Renown/Alignment, NPC dialogue choices, quests, rare merchants.
 - `dnd-party-rests-feats-classes.md`: recruit kits, short/long rests (co-op), feats every 4 levels, new classes.
+- `dnd-towns-services.md`: inn, notice board, smithy, temple and townsfolk roles (line numbers against be0e3aa2 + v0.3.1, unlike the others, which are against v0.3.0).
 
 ## Storage allocation (`Stat::MISC_FLAGS[30]` and `[31]`, the only free slots; 0-29 are used)
 
