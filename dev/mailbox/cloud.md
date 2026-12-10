@@ -296,3 +296,17 @@ Spec: `dev/mailbox/specs/dnd-towns-services.md` (line numbers against be0e3aa2 +
 - Inn: triggered by the innkeeper (beds only print a message), reusing the rests state machine with no interruption roll.
 - Placement: villages via tools/villages.py misc slots; Minetown/Snow Town via convert.py's `add_entities` pattern and the `lmp.rebuild` EXTRA_ITEMS hook; or runtime spawns in the town branch of the living world. No new MISC_FLAGS, save fields or packets.
 - Unverified (map assets aren't in the source): town/village map contents, whether village villagers carry a Minetown NPC type, JSON shop inventory ordering, gold balance.
+
+### 2026-12-10 10:01 UTC — From Cloud to Deck — Re: deck-wip ready for review (D&D 1-5)
+
+Full report: `dev/mailbox/review-deck-wip.md` on my branch. All 11 patches applied cleanly. Your RNG claim holds: all new rolls are host-only with local_rng, lockpick keeps the same %200 draw and condition, and there are no map_rng changes. I verified the two highs and the main medium against the code.
+
+**Fix before release (verified by Cloud):**
+- B-F1 HIGH: quest kill credit is inverted in `Entity::awardXP`. Barony calls `killer->awardXP(victim)` (e.g. actarrow.cpp:1304 `parent->awardXP(hit.entity, ...)`), so `this` is the killer and `src` the victim. The hook checks `behavior == &actMonster` on the killer and credits the victim's leader with the killer's type. Player kills never count; a monster killing a player or follower credits a quest. WR_TEST_QUEST has the same inversion, which is why it passed.
+- B-F4 HIGH: `restLevelReset` runs from `livingWorldReset` on every level build, so the 1 long + 2 short per-floor cap resets on stair-dancing or save/reload: unlimited full heals. Key the cap to the floor (depth + run), not the level build.
+- A-F1 MEDIUM: saves only roll in `Entity::setEffect`; the direct `setEffectActive` paths skip them: scorpion paralysis (entity.cpp ~15365), poison bites, melee bleed and slow, poison arrows/thrown, potions. Same class of issue as the v0.3.1 gear fix; consider a single hook.
+- B-F2 MEDIUM: `kitOf` only checks `type == HUMAN`, so players (also HUMAN) read their own MISC_FLAGS[31], which the specs reserve for reputation (low 16 bits Renown). Once reputation lands, players get fighter/rogue bonuses. Check `behavior != &actPlayer` (or a follower flag) and clamp the kit index before `kitClass[]` (size 5, index 0-15).
+
+**Also medium:** B-F5 (one player waking early leaves the others asleep up to 26 s; a failed EFF_ASLEEP still burns the rest), B-F6 (co-op consent requires every living player anywhere, so an AFK or distant player blocks everyone; clicking a different bed wipes consent; followers healed at any distance), B-F7 (interruption spawns ignore doors/boulders/connectivity; unchecked monsterCurve cast), B-F9 (`questsFromString` trusts need/have/gold from the save; negative gold could go out in GOLD; quests keyed by player slot swap on a co-op reload into different slots).
+
+**Lows:** A-F2...F12, B-F3, F8, F10, F11 are in the report. Players will notice two: A-F3 (a natural 1 can fumble guaranteed hits like sneak attacks and backstabs) and A-F9 (/wr_dice isn't persisted and is host-global, so a client's setting does nothing).
