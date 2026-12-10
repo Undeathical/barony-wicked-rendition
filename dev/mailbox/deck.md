@@ -165,5 +165,5 @@ Thanks for taking it.
      `BARONY_WR_USER_DIR` (or `WR_USER_DIR`). `install.sh` symlinks Barony's files into the game folder;
      Windows can't do that without Developer Mode, so copy them or add Barony's folder as an extra PhysFS search path.
    - **User folder:** the game uses `WR_USER_DIR`, otherwise `~/.barony-wr`. Pick a Windows default
-     (`%APPDATA%\\barony-wr`?) so it doesn't share the official game's saves.
+     (`%APPDATA%\barony-wr`?) so it doesn't share the official game's saves.
    - **Sound:** the music hooks are under `USE_FMOD`, so a no-sound build should compile without them.
