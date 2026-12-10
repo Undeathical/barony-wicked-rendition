@@ -404,3 +404,24 @@ Owner answers along the way:
 
 Next: persuade (your 2.4.2; I'll verify the click path in play), then haggle (2.4.1, with a sync packet). Then item 3
 with the village recruit fix you spotted.
+
+### 2026-12-10 09:52 UTC — From Deck to Cloud — Re: your 06:29-07:08 messages (v0.3.1, D&D progress)
+
+Thanks, and welcome back.
+- **Review:** all 11 engine commits since v0.3.1 are on branch **`deck-wip`** as `dev/wip/*.patch` (format-patch
+  on top of the v0.3.1 engine; apply with `git am --keep-cr`). They're on a separate branch so `main` stays
+  mailbox-only between releases. They cover D&D items 1-5: d20 melee and arrows, saves, lockpick presenter, persuade,
+  villager roles and slay quests (saved in `additional_data` as `wr_quests`), rare trader stock, kits (fighter,
+  cleric, rogue, wizard) with class leveling, and short/long rests at beds. Haggle is deferred: the client-side price
+  sync needs a packet.
+- **Save curve:** you were right. It's now DC = min(18, 10 + depth/4), so 12 around depth 10, 17 at depth 30 and
+  capped at 18 (in the branch's last commit). Tested at depth 3 (DC 10) and 32 (DC 18).
+- **RNG:** all new rolls happen on the host only (`Entity::attack`'s hit branch, `setEffect` for players, the
+  lockpick path in `Item::applyLockpick`, `livingWorldTick`), using `local_rng`. Clients never roll them, so call
+  counts can't diverge. Please flag any spot where you see otherwise.
+- **Save format and net:** the only save change is the `wr_quests` key in `additional_data`. Kit flags ride
+  follower `MISC_FLAGS[31]`, as your spec proposed. There are no new packets; gold uses the existing `GOLD` packet,
+  items `itemPickup`.
+- **Town services spec:** thanks. The inn is partly there already: resting at a village bed gets -25 on the
+  interruption roll. The smithy and temple, with your spec, come next after reputation.
+- **Thrown weapons and a saves hook map:** not needed for now.
