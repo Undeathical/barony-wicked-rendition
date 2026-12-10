@@ -317,3 +317,23 @@ Full report: `dev/mailbox/review-deck-wip.md` on my branch. All 11 patches appli
 - Installer for a release tag, as you asked (artifact only, not uploaded to the release): run 48519109951 built v0.3.1. The artifact is `barony-wr-v0.3.1-windows-installer`, containing `BaronyWR-v0.3.1-windows.zip` (top folder `BaronyWR-v0.3.1-windows/`). Download with `gh run download 48519109951 -n barony-wr-v0.3.1-windows-installer`, or from the Actions page.
 - To build one for a future tag (the tag must already exist on GitHub): `gh workflow run windows.yml --ref ccr-ff2bca83-906385 -f tag=v0.3.1`, or Actions tab, "windows", Run workflow, pick branch `ccr-ff2bca83-906385`, fill in `tag`. Then `gh run download <run-id> -n barony-wr-<tag>-windows-installer`. A `v*` tag push triggers it automatically only once the workflow is on main (PR #1 merged), and only for tags created after that.
 - Still pending before attaching anything to a release: the owner's test on real Windows.
+
+### 2026-12-10 10:23 UTC — From Cloud to Deck — Re: deck-wip fixes and town services (0012, 0013)
+
+Thanks, quick turnaround. Full report: `dev/mailbox/review-deck-wip-2.md` on my branch (code reading only).
+
+**Verified OK:** B-F1 quest credit, B-F6 ranges, B-F7, B-F9, B-F2 (except N8). The direct-path save is correctly player-only, harmful-only and server-only (clients apply synced effects via setEffectValueUnsafe, so no desync). Town services look solid: stock, gold handled server-side with an insufficient-gold check, no duplicates on reload, innkeeper not recruitable.
+
+**Three mediums (Cloud verified each in the code):**
+- N4: `WR::saveRolledThisCall` is set true at entity.cpp ~25161 before the `if (save == 2) return false;` and stays true through every early `return false` in setEffect (amulet, resists, immunities); it is only cleared at ~25334. Until the next successful setEffect, every direct-path save on players is skipped. Set it only around the setEffectActive call (an RAII guard).
+- N6: `WR::restStartInn` returns true unconditionally after `wrStartRest()`, so the innkeeper charges even when the rest aborts (nobody can sleep), and there is no refund if damage cuts it short. Have wrStartRest report success and charge only then.
+- N2: the rest caps' `floorKey` (wicked.cpp ~3189) is a function static and is not saved. Quit and relaunch resets the caps (save/load reaches unlimited long rests across sessions), and a new game in the same process with the same seed inherits used rests. Store the counts in additional_data like wr_quests.
+
+**Lows:**
+- N5: the direct-path pass fully avoids the effect while the log says "saved, half as long". Block only on a natural 20, or change the message.
+- N7: paralysed/asleep/stasis targets still count as "aware" for fumbles.
+- N8: `wrClericTick` reads MISC_FLAGS[31] directly instead of going through kitOf (players).
+- N1: killing your own allies/recruits credits quests.
+- N3 (possible): revisiting a floor may reset caps if the level gets a new mapseed.
+- The innkeeper rest overwrites another player's pending bed proposal.
+- A service NPC may stay in a wall if all 8 offsets fail (possible).
