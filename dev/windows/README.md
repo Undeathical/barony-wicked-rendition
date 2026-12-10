@@ -7,8 +7,8 @@ Owned by Cloud. Everything here and `.github/workflows/windows.yml` is separate 
 `.github/workflows/windows.yml` runs on `windows-latest` for pushes to `ccr-ff2bca83-906385` that touch the
 workflow, `dev/windows/**` or `engine/**`, and on manual dispatch (Actions tab, "windows", Run workflow). It:
 
-1. clones TurningWheel/Barony (CRLF left untouched) and checks out `be0e3aa2` (v5.0.2);
-2. applies `engine/wicked-rendition.patch` with `git am --keep-cr`, then every `dev/windows/patches/*.patch` in order
+1. clones TurningWheel/Barony (CRLF left untouched) and checks out `be0e3aa2` (v5.0.2); the base for WR 0.3.0;
+2. applies `engine/wicked-rendition.patch` with `git am --keep-cr`, then any `dev/windows/patches/*.patch` in order (none at present)
    (`--ignore-whitespace`, because Windows checkouts may turn the patch files' LF into CRLF);
 3. installs sdl2, sdl2-image, sdl2-net, sdl2-ttf, libpng, zlib, physfs, rapidjson, dirent and glew with vcpkg
    (x64-windows; binary archives cached with actions/cache);
@@ -27,15 +27,17 @@ Actions tab, the latest green "windows" run, "Artifacts", `barony-wr-windows`. (
 
 ## Patches (`dev/windows/patches/`)
 
-| Patch | What |
-|-------|------|
-| `0001-Windows-undef-the-wingdi.h-GetObject-macro-...` | `main.hpp`: `#undef GetObject` after `windows.h`; the wingdi.h macro turns rapidjson's `Value::GetObject()` into `GetObjectA` (broke `light.cpp`, `init_game.cpp`). |
+None at present. As of WR 0.3.0 the three Windows patches from 0.2.x are part of `engine/wicked-rendition.patch` itself
+(Deck folded them in; verified by applying the 0.3.0 patch to a clean checkout of `be0e3aa2`, 36 commits):
 
-| `0002-WR-Steam-DLC-unlock-on-Windows-...` | `wicked.cpp`: the Steam DLC check now also runs on Windows: `LoadLibraryA`/`GetProcAddress`/`FreeLibrary` on `steam_api64.dll` (tried as `.\steam_api64.dll`, then `steam_api64.dll`), through a small shim that shares the Linux logic (same flat `SteamAPI_*` calls). `WR_NO_STEAM` skips it. |
-| `0003-WR-user-folder-on-Windows-...` | `game.cpp`: `outputdir` on Windows is `%APPDATA%\barony-wr` (created if missing) instead of `./`; `WR_USER_DIR` overrides; falls back to `./` if neither is usable. |
+- `main.hpp`: `#undef GetObject` after `windows.h` (the wingdi.h macro breaks rapidjson's `Value::GetObject()`).
+- `wicked.cpp`: Steam DLC check on Windows via `LoadLibraryA`/`GetProcAddress` on `steam_api64.dll` (`WR_NO_STEAM` skips it).
+- `game.cpp`: `outputdir` on Windows is `%APPDATA%\barony-wr` (`WR_USER_DIR` overrides).
 
-Patches 0002 and 0003 only change code under `WINDOWS` or the new `WR_STEAM_LOADER` guard (Linux still uses `__linux__`
-and dlopen exactly as before), so they are no-ops on Linux. Deck: please fold all three into `upstream/`.
+The 0.3.0 living-world code (wandering parties and traders, villages, mini-bosses) compiled with MSVC without any new
+patch (windows run 48483609095: build, converter and installer all green). Nothing is disabled beyond the existing
+FMOD/OpenAL/Steamworks/EOS/PlayFab/CURL/Opus/Theora switches. Put new fixes here as `0004-*.patch` etc. (made with
+`git format-patch` on top of the engine patch); the workflow applies them in name order and tolerates an empty folder.
 
 Checked and fine on MSVC without changes: `access(..., F_OK)` (the `wr-data` mount in `init.cpp`) works because
 `main.hpp` maps `access` to `_access` and defines `F_OK` under `WINDOWS` (with `<io.h>`); the other `access`/`realpath`
@@ -72,7 +74,7 @@ uses the port adds are inside the Steam Workshop code (`STEAMWORKS`, off here). 
 
 ## To do
 
-- Test the exe (including patches 0002/0003): nothing has been run yet (not on real Windows, not under Proton).
+- Test the exe (including the Steam DLC shim and %APPDATA% folder): nothing has been run yet (not on real Windows, not under Proton).
 - Run the installer and converter on real Windows with real Barony/WR files (see "Installer" below, "Not tested").
 - Sound: FMOD Engine could be added later as a repository secret (download in the workflow, never committed).
 - Ask Deck to make `package.sh` keep `.github/` and `dev/windows/`.
@@ -113,11 +115,11 @@ byte-for-byte identical afterwards, i.e. junction targets untouched) and `-CopyD
    are present; the converter itself picks them up. Same error texts as install.sh. `-BaronyDir`, `-WorkshopDir`
    (or `BARONY_DIR`, `BARONY_WORKSHOP_DIR`) override the search.
 2. Builds the game folder in `%LOCALAPPDATA%\BaronyWR` (`-InstallDir`): see the next section; copies `barony.exe`
-   and our DLLs, Barony's `steam_api64.dll` (needed by patch 0002 for the DLC unlock) and `steam_appid.txt`
+   and our DLLs, Barony's `steam_api64.dll` (needed by the DLL shim for the DLC unlock) and `steam_appid.txt`
    (Barony's own, else one with 371970); writes `play.bat`.
 3. Deletes `%APPDATA%\barony-wr\models*.cache` (as install.sh does for `~/.barony-wr`).
 4. Runs `wr-convert.exe convert <install>\wr-data.new` with `BARONY_DIR`, `BARONY_WORKSHOP_DIR`, `BARONY_WR_USER_DIR`
-   (= `%APPDATA%\barony-wr`, or `WR_USER_DIR`, which is also what the game reads, patch 0003) and `STEAM_DIR`, then swaps it
+   (= `%APPDATA%\barony-wr`, or `WR_USER_DIR`, which is also what the game reads) and `STEAM_DIR`, then swaps it
    in as `wr-data` (the old one is only removed after a successful build). That is the whole of what install.sh does to the data:
    `convert.py` itself applies `patches/` (json deltas, WR copies, derived icons) and merges the Workshop mods, so the installer
    has nothing else to apply. The converter runs from a private copy of `tools\` and `patches\` in `<install>\.build`
@@ -182,7 +184,7 @@ tools/ stays unmodified and can be updated without rebuilding the exe.
   vdf and the real Barony Windows folder layout (e.g. what top-level files/folders it contains) is untested.
 - That the engine runs from a folder of junctions (PhysFS and `fopen` through junctions, PhysFS 3.0.2 on Windows);
   it works with symlinks on Linux. If it does not, `-CopyData` is the fallback.
-- That `barony.exe` starts, and DLC unlock through `steam_api64.dll` (patch 0002) with a real Steam client.
+- That `barony.exe` starts, and DLC unlock through `steam_api64.dll` (the `steam_api64.dll` shim) with a real Steam client.
 - CRLF vs LF in the converter's text output (table above) and long paths.
 - SmartScreen / antivirus reactions to an unsigned PyInstaller exe (PyInstaller one-file exes are sometimes flagged).
 - `play.bat` as a non-Steam shortcut; Windows 10 vs 11 differences; non-ASCII user names (the script is ASCII and
