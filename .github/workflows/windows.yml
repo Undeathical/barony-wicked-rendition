@@ -53,9 +53,9 @@ jobs:
         shell: pwsh
         run: |
           $inst = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
-          cmake -S barony -B build -G "Visual Studio 17 2022" -A x64 `
+          cmake -S barony -B build -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows -DCMAKE_POLICY_VERSION_MINIMUM=3.5 `
+            -DVCPKG_TARGET_TRIPLET=x64-windows "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" `
             -DCMAKE_PREFIX_PATH="$inst" `
             -DCMAKE_LIBRARY_PATH="$inst\lib;$inst\lib\manual-link" `
             -DFMOD_ENABLED=OFF -DOPENAL_ENABLED=OFF `
