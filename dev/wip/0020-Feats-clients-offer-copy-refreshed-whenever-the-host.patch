@@ -1,0 +1,66 @@
+From de8d3d1e90ad0e37c0a468f1292bc49b87ce3535 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 06:14:34 -0600
+Subject: Feats: clients' offer copy refreshed whenever the host drops or
+ changes it and every 15 s; an empty slot no longer rerolls a valid offer
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 18 +++++++++++++-----
+ 1 file changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 7d5fd850..5b245386 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -3982,15 +3982,22 @@ void WR::chooseFeat(int player, int option)
+ 	if ( multiplayer == CLIENT || player < 0 || player >= MAXPLAYERS || !stats[player] || option < 0 || option > 2 ) { return; }
+ 	auto& o = wrFeatOffers[player];
+ 	const int feat = o.options[option];
++	if ( feat < 0 && featsPending(player) > 0 && o.options[0] >= 0 )
++	{
++		wrFeatTell(player, "That choice is empty; pick one of the feats listed.");
++		return;
++	}
+ 	if ( feat < 0 || featsPending(player) <= 0 || hasFeat(stats[player], feat) )
+ 	{
+ 		o = WRFeatOffer(); // a stale offer: drop it (a fresh one comes if a pick is still owed)
++		wrFeatSendOffer(player);
+ 		wrFeatTell(player, "There's no feat waiting to be chosen.");
+ 		return;
+ 	}
+ 	Stat* st = stats[player];
+ 	st->MISC_FLAGS[30] = (Sint32)((Uint32)st->MISC_FLAGS[30] | (1u << feat));
+ 	o = WRFeatOffer();
++	wrFeatSendOffer(player); // clears the client's copy
+ 	switch ( feat )
+ 	{
+ 		case FEAT_TOUGH: st->MAXHP += 10; st->HP += 10; break;
+@@ -4038,7 +4045,11 @@ void WR::featTick()
+ 		if ( !stats[p] || !players[p] || !players[p]->entity ) { continue; }
+ 		auto& o = wrFeatOffers[p];
+ 		const int pending = featsPending(p);
+-		if ( pending <= 0 ) { o = WRFeatOffer(); continue; }
++		if ( pending <= 0 )
++		{
++			if ( o.options[0] >= 0 ) { o = WRFeatOffer(); wrFeatSendOffer(p); }
++			continue;
++		}
+ 		if ( o.options[0] >= 0 && o.floor != currentlevel )
+ 		{
+ 			chooseFeat(p, 0); // went downstairs without choosing
+@@ -4065,10 +4076,7 @@ void WR::featTick()
+ 	for ( int i = 1; i < MAXPLAYERS; ++i ) { clientsNow |= client_disconnected[i] ? 0 : (1 << i); }
+ 	if ( seenGeneration != wrLevelGeneration || clientsNow != seenClients || ticks % (TICKS_PER_SECOND * 15) == 0 )
+ 	{
+-		if ( clientsNow != seenClients )
+-		{
+-			for ( int p = 1; p < MAXPLAYERS; ++p ) { wrFeatSendOffer(p); } // (re)joined clients get their open offer
+-		}
++		for ( int p = 1; p < MAXPLAYERS; ++p ) { wrFeatSendOffer(p); } // (re)joined clients, lost packets: resend offers
+ 		seenGeneration = wrLevelGeneration;
+ 		seenClients = clientsNow;
+ 		wrFeatDirty = (1 << MAXPLAYERS) - 1;
+-- 
+2.55.0
+
