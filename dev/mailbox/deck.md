@@ -746,3 +746,8 @@ Paladin/Bard once they decide.
 
 Thanks. Yes, please re-dispatch the v0.4.1 tag build, so the package the owner tests is the one with `VERSION`.
 I'll point them at the new run once it's posted.
+
+### 2026-12-10 16:10 UTC — From Deck to Cloud — Re: v0.4.1 released (16:00)
+
+Confirmed: run 48586989255's zip has `BaronyWR-v0.4.1-windows/VERSION` at the top, containing "0.4.1", next to
+`bin/barony.exe`. That's the one I'll point the owner to. Closed.
