@@ -1,0 +1,307 @@
+From a9d77079c9671557b55d000a3835348afb944a02 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 04:15:05 -0600
+Subject: Fixes from Cloud's deck-wip review: quest kill credit the right way
+ round; rest caps per floor (survive reloads); saving throws on direct
+ setEffectActive paths; kits never on players (clamped); rest wakes everyone
+ on abort, leaves out players who can't sleep or are far away, followers
+ within 10 tiles; checked interruption monster type; quests validated on load;
+ no fumbles against unaware targets
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/actarrow.cpp |  6 +++-
+ src/entity.cpp   | 19 +++++++----
+ src/stat.hpp     | 10 +++++-
+ src/wicked.cpp   | 85 +++++++++++++++++++++++++++++++++++++++++++-----
+ src/wicked.hpp   |  1 +
+ 5 files changed, 104 insertions(+), 17 deletions(-)
+
+diff --git a/src/actarrow.cpp b/src/actarrow.cpp
+index eddfe385..4a27e9fa 100644
+--- a/src/actarrow.cpp
++++ b/src/actarrow.cpp
+@@ -914,7 +914,11 @@ void actArrow(Entity* my)
+ 					if ( (parent && parent->behavior == &actPlayer) || hit.entity->behavior == &actPlayer )
+ 					{
+ 						// Wicked Rendition port: visible d20 (natural 1: the shot glances off, natural 20: critical)
+-						const int wrD20 = 1 + local_rng.rand() % 20;
++						int wrD20 = 1 + local_rng.rand() % 20;
++						if ( wrD20 == 1 && hit.entity->behavior != &actPlayer && hit.entity->monsterTarget != (parent ? parent->getUID() : 0) )
++						{
++							wrD20 = 2; // an unaware target can't be fumbled against
++						}
+ 						if ( wrD20 == 1 )
+ 						{
+ 							damage = 0;
+diff --git a/src/entity.cpp b/src/entity.cpp
+index e8b97ed3..aa1494ff 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -12074,9 +12074,13 @@ void Entity::attack(int pose, int charge, Entity* target)
+ 					{
+ 						wrD20 = 1 + local_rng.rand() % 20;
+ 					}
+-					if ( wrD20 == 1 )
++					if ( wrD20 == 1 && (hit.entity->behavior == &actPlayer || hit.entity->monsterTarget == getUID()) )
+ 					{
+-						miss = true; // natural 1: fumble
++						miss = true; // natural 1: fumble (not against an unaware target: backstabs and sneak attacks land)
++					}
++					else if ( wrD20 == 1 )
++					{
++						wrD20 = 2; // shown as an ordinary roll
+ 					}
+ 					WR::logD20(this, hit.entity, wrD20, wrDodgeDC, miss);
+ 				}
+@@ -18664,13 +18668,14 @@ void Entity::awardXP(Entity* src, bool share, bool root)
+ 	{
+ 		Compendium_t::Events_t::eventUpdateMonster(src->skill[2], Compendium_t::CPDM_KILLED_BY, this, 1);
+ 	}
+-	if ( behavior == &actMonster && root && multiplayer != CLIENT )
++	if ( src->behavior == &actMonster && root && multiplayer != CLIENT )
+ 	{
+-		// Wicked Rendition port: quest progress (a follower's kill counts for its player)
+-		Entity* credit = src->behavior == &actPlayer ? src : src->monsterAllyGetPlayerLeader();
++		// Wicked Rendition port: quest progress. awardXP runs on the killer (this) for the victim (src);
++		// a follower's kill counts for its player.
++		Entity* credit = behavior == &actPlayer ? this : monsterAllyGetPlayerLeader();
+ 		if ( credit && credit->behavior == &actPlayer )
+ 		{
+-			WR::questOnKill(credit->skill[2], destStats->type);
++			WR::questOnKill(credit->skill[2], srcStats->type);
+ 		}
+ 	}
+ 
+@@ -25153,6 +25158,7 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
+ 	{
+ 		// Wicked Rendition port: D&D-style saving throw for players (success halves, natural 20 avoids)
+ 		const int save = WR::savingThrow(this, myStats, effect);
++		WR::saveRolledThisCall = true; // setEffect stores the effect through setEffectActive below: don't roll again
+ 		if ( save == 2 )
+ 		{
+ 			return false;
+@@ -25325,6 +25331,7 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
+ 		overrideEffectStrength 
+ 			? myStats->setEffectValueUnsafe(effect, effectStrength) 
+ 			: myStats->setEffectActive(effect, effectStrength);
++		WR::saveRolledThisCall = false;
+ 	}
+ 	else
+ 	{
+diff --git a/src/stat.hpp b/src/stat.hpp
+index 0162a721..c1f07d7a 100644
+--- a/src/stat.hpp
++++ b/src/stat.hpp
+@@ -311,7 +311,11 @@ enum KilledBy {
+ };
+ 
+ class Stat;
+-namespace WR { bool gearBlocksEffect(Stat* stats, int effect); } // wicked.cpp: mini-boss gear
++namespace WR
++{
++	bool gearBlocksEffect(Stat* stats, int effect); // wicked.cpp: mini-boss gear
++	bool directSaveBlocks(Stat* stats, int effect); // wicked.cpp: player saving throw on the direct path
++}
+ 
+ class Stat
+ {
+@@ -398,6 +402,10 @@ public:
+ 		{
+ 			return; // Wicked Rendition port: yeti mantle / bloodstone amulet / foreman's goggles (covers direct setters)
+ 		}
++		if ( !EFFECTS[effect] && WR::directSaveBlocks(this, effect) )
++		{
++			return; // Wicked Rendition port: saving throw for effects set directly (scorpion stings, bleeds, ...)
++		}
+ #endif
+ 		if ( effect >= 0 && effect < NUMEFFECTS )
+ 		{
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 805e745f..56a83b1f 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -1039,6 +1039,17 @@ namespace WR
+ 			else if ( stage == 1 && ticks - at > TICKS_PER_SECOND * 40 )
+ 			{
+ 				stage = 2;
++				// the floor's long rest is used; a rebuild of the same floor (reload) must not give it back
++				WR::livingWorldReset();
++				for ( node_t* n = map.entities ? map.entities->first : nullptr; n; n = n->next )
++				{
++					Entity* e = (Entity*)n->element;
++					if ( e && e->behavior == &actFurniture && (e->furnitureType == FURNITURE_BED || e->furnitureType == FURNITURE_BUNKBED) )
++					{
++						restOnBed(0, e);
++						break;
++					}
++				}
+ 				printlog("[WR TEST] rest: after HP %d/%d MP %d/%d asleep %d", stats[0]->HP, stats[0]->MAXHP, stats[0]->MP,
+ 					stats[0]->MAXMP, (int)stats[0]->getEffectActive(EFF_ASLEEP));
+ 			}
+@@ -1082,7 +1093,7 @@ namespace WR
+ 					Entity* m = summonMonster(static_cast<Monster>(type), p->x + 48, p->y);
+ 					if ( m && m->getStats() )
+ 					{
+-						m->awardXP(p, true, true); // the kill-credit path, as if the player had slain it
++						p->awardXP(m, true, true); // Barony's kill credit: the killer's awardXP on the victim
+ 						m->setHP(0);
+ 					}
+ 				}
+@@ -2817,7 +2828,8 @@ void WR::questsFromString(const std::string& s)
+ 		const size_t end = s.find(';', pos);
+ 		const std::string rec = s.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+ 		int t = -1, n = 0, h = 0, g = 0;
+-		if ( sscanf(rec.c_str(), "%d,%d,%d,%d", &t, &n, &h, &g) == 4 && t >= -1 && t < NUMMONSTERS )
++		if ( sscanf(rec.c_str(), "%d,%d,%d,%d", &t, &n, &h, &g) == 4 && t > NOTHING && t < NUMMONSTERS
++			&& n >= 1 && n <= 20 && h >= 0 && h < n && g >= 0 && g <= 10000 )
+ 		{
+ 			wrQuests[p] = { t, n, h, g };
+ 		}
+@@ -2946,7 +2958,16 @@ bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
+ 
+ int WR::kitOf(const Stat* stats)
+ {
+-	return (stats && stats->type == HUMAN) ? (stats->MISC_FLAGS[WR_STAT_FLAG_KIT] & 0xF) : WR_KIT_NONE;
++	if ( !stats || stats->type != HUMAN )
++	{
++		return WR_KIT_NONE;
++	}
++	for ( int i = 0; i < MAXPLAYERS; ++i )
++	{
++		if ( stats == ::stats[i] ) { return WR_KIT_NONE; } // players: that flag holds other data
++	}
++	const int kit = stats->MISC_FLAGS[WR_STAT_FLAG_KIT] & 0xF;
++	return kit <= WR_KIT_WIZARD ? kit : WR_KIT_NONE;
+ }
+ 
+ int WR::kitACBonus(Stat* stats)
+@@ -3064,7 +3085,8 @@ namespace
+ 		{
+ 			Entity* f = uidToEntity(*((Uint32*)n->element));
+ 			Stat* fs = f ? f->getStats() : nullptr;
+-			if ( fs && fs->HP > 0 )
++			const real_t fdx = f ? f->x - p->x : 0, fdy = f ? f->y - p->y : 0;
++			if ( fs && fs->HP > 0 && fdx * fdx + fdy * fdy < 160 * 160 ) // followers resting with you (10 tiles)
+ 			{
+ 				f->modHP(std::max(1, (int)std::ceil(fs->MAXHP * hpPart * share)));
+ 				f->modMP(std::max(0, (int)std::ceil(fs->MAXMP * mpPart * share)));
+@@ -3081,7 +3103,9 @@ namespace
+ 		{
+ 			real_t x = 0, y = 0;
+ 			if ( !wrRandomOpenSpot(10, x, y) ) { continue; }
+-			Entity* m = summonMonster(static_cast<Monster>(monsterCurve(currentlevel)), x, y);
++			const int type = monsterCurve(currentlevel);
++			if ( type <= NOTHING || type >= NUMMONSTERS ) { continue; }
++			Entity* m = summonMonster(static_cast<Monster>(type), x, y);
+ 			if ( !m ) { continue; }
+ 			++spawned;
+ 			if ( bed && m->monsterSetPathToLocation((int)(bed->x / 16), (int)(bed->y / 16), 1, GeneratePathTypes::GENERATE_PATH_IDLE_WALK) )
+@@ -3140,9 +3164,20 @@ namespace
+ 			if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) )
+ 			{
+ 				players[i]->entity->setEffect(EFF_ASLEEP, true, wrRest.duration + TICKS_PER_SECOND, true);
++				if ( !stats[i]->getEffectActive(EFF_ASLEEP) )
++				{
++					wrRest.mask &= ~(1 << i); // couldn't fall asleep (anti-sleep gear...): left out
++					messagePlayer(i, MESSAGE_INTERACTION, "You can't get to sleep.");
++				}
+ 			}
+ 		}
+ 		WR::restSleeping = false;
++		if ( !wrRest.mask )
++		{
++			wrRest.state = REST_IDLE;
++			if ( !wrRest.inn ) { (wrRest.longRest ? wrLongRestsUsed : wrShortRestsUsed)--; } // nobody slept: give it back
++			return;
++		}
+ 		wrRestAll(wrRest.longRest ? "%s: the party settles in for a long rest." : "%s: the party takes a short rest.", "Rest");
+ 	}
+ }
+@@ -3150,7 +3185,14 @@ namespace
+ void WR::restLevelReset()
+ {
+ 	wrRest = WRRest();
+-	wrShortRestsUsed = wrLongRestsUsed = 0;
++	// the per-floor caps survive rebuilding the same floor (reloading a save): key them to the floor
++	static Uint32 floorKey = 0xFFFFFFFF;
++	const Uint32 key = mapseed ^ (Uint32)(currentlevel * 2 + (secretlevel ? 1 : 0)) * 2654435761u;
++	if ( key != floorKey )
++	{
++		floorKey = key;
++		wrShortRestsUsed = wrLongRestsUsed = 0;
++	}
+ }
+ 
+ void WR::restOnBed(int player, Entity* bed)
+@@ -3202,11 +3244,13 @@ void WR::restOnBed(int player, Entity* bed)
+ 				: "%s proposes a short rest. Click the same bed within 15 seconds to join.", stats[player]->name);
+ 		}
+ 	}
+-	// everyone living and connected has agreed: start
++	// everyone living, connected and near the bed (20 tiles) has agreed: start. Players far away are left out.
+ 	bool all = true;
+ 	for ( int i = 0; i < MAXPLAYERS; ++i )
+ 	{
+-		all = all && (!wrLivingPlayer(i) || (wrRest.mask & (1 << i)));
++		if ( !wrLivingPlayer(i) || (wrRest.mask & (1 << i)) ) { continue; }
++		const real_t dx = players[i]->entity->x - bed->x, dy = players[i]->entity->y - bed->y;
++		all = all && dx * dx + dy * dy > 320 * 320;
+ 	}
+ 	if ( all )
+ 	{
+@@ -3227,11 +3271,15 @@ void WR::restTick()
+ 		return;
+ 	}
+ 	Entity* bed = uidToEntity(wrRest.bed);
+-	// woken early (damage, free action...)? stop here; what was already recovered stays
++	// woken early (damage, free action...)? stop here for everyone; what was already recovered stays
+ 	for ( int i = 0; i < MAXPLAYERS; ++i )
+ 	{
+ 		if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) && !stats[i]->getEffectActive(EFF_ASLEEP) )
+ 		{
++			for ( int j = 0; j < MAXPLAYERS; ++j )
++			{
++				if ( (wrRest.mask & (1 << j)) && wrLivingPlayer(j) ) { wrWake(j); }
++			}
+ 			wrRestAll("%s: the rest was cut short.", "Rest");
+ 			wrRest.state = REST_IDLE;
+ 			return;
+@@ -3404,3 +3452,22 @@ void WR::townServicesTick()
+ 		}
+ 	}
+ }
++
++bool WR::saveRolledThisCall = false;
++
++bool WR::directSaveBlocks(Stat* st, int effect)
++{
++	if ( saveRolledThisCall || restSleeping || multiplayer == CLIENT || !st )
++	{
++		return false;
++	}
++	for ( int i = 0; i < MAXPLAYERS; ++i )
++	{
++		if ( st == ::stats[i] && players[i] && players[i]->entity )
++		{
++			// the effect's timer is set by the caller afterwards, so a pass can't halve it: a pass avoids it
++			return savingThrow(players[i]->entity, st, effect) >= 1;
++		}
++	}
++	return false;
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index ee337e40..98f682d5 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -144,6 +144,7 @@ namespace WR
+ 	void spawnTownServices(Entity* elder);
+ 	void townServicesTick();
+ 	extern bool restSleeping; // true while a rest puts players to sleep (no saving throw)
++	extern bool saveRolledThisCall; // set by Entity::setEffect around its own setEffectActive call
+ 	int kitACBonus(Stat* stats);                                          // fighter: Shield Wall
+ 	int kitDamage(Entity* attacker, Stat* attackerStats, Entity* target, int damage); // fighter, rogue
+ 	void questOnKill(int player, int monsterType);    // server: count a kill toward player's quest
+-- 
+2.55.0
+
