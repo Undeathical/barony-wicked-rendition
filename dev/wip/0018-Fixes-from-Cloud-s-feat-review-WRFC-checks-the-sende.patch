@@ -1,0 +1,242 @@
+From 680e978152c00c8072c6ff33cc49e2ecd7a4070b Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 05:57:15 -0600
+Subject: Fixes from Cloud's feat review: WRFC checks the sender and carries
+ the feat id (checked against the offer, sent to the client with WRFO); /feat
+ alone re-shows the offer, /feat N P for split-screen; Durable is 1 HP every 6
+ s while fed, not a regen ring; Stalwart kept while shapeshifted; WRFT on join
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp |  7 ++---
+ src/net.cpp    | 14 +++++++--
+ src/wicked.cpp | 85 ++++++++++++++++++++++++++++++++++++++++++--------
+ src/wicked.hpp |  2 ++
+ 4 files changed, 88 insertions(+), 20 deletions(-)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index 28d2231e..16150c61 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -17900,7 +17900,8 @@ int AC(Stat* stat)
+ 		{
+ 			if ( stat == stats[i] ) // is a player stat pointer.
+ 			{
+-				return armor; // shapeshifted players do not benefit from shield defense/proficiency.
++				// Wicked Rendition port: the Stalwart feat stays with you in any shape
++				return armor + (WR::hasFeat(stat, WR::FEAT_STALWART) ? 2 : 0); // shapeshifted players do not benefit from shield defense/proficiency.
+ 			}
+ 		}
+ 	}
+@@ -28089,10 +28090,6 @@ int Entity::getHealringFromEffects(Entity* my, Stat& myStats)
+ 			}
+ 		}
+ 	}
+-	if ( WR::hasFeat(&myStats, WR::FEAT_DURABLE) )
+-	{
+-		healring += 1; // Wicked Rendition port: feat
+-	}
+ 	return (int)healring;
+ }
+ 
+diff --git a/src/net.cpp b/src/net.cpp
+index 1f0b289c..69fdd999 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -6610,6 +6610,15 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 		}
+ 	} },
+ 
++	// Wicked Rendition port: the feats offered to this client (three ids, 255 = none)
++	{ 'WRFO', []() {
++		const int player = net_packet->data[4];
++		if ( player >= 0 && player < MAXPLAYERS )
++		{
++			WR::featOfferReceived(player, net_packet->data[5], net_packet->data[6], net_packet->data[7]);
++		}
++	} },
++
+ 	// Wicked Rendition port: a player's feats (MISC_FLAGS[30])
+ 	{ 'WRFT', []() {
+ 		const int player = net_packet->data[4];
+@@ -6966,9 +6975,10 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
+ 	// Wicked Rendition port: a client chose a feat
+ 	{ 'WRFC', []() {
+ 		const int player = net_packet->data[4];
+-		if ( player > 0 && player < MAXPLAYERS && !client_disconnected[player] )
++		if ( player > 0 && player < MAXPLAYERS && !client_disconnected[player]
++			&& net_packet->address.host == net_clients[player - 1].host && net_packet->address.port == net_clients[player - 1].port )
+ 		{
+-			WR::chooseFeat(player, net_packet->data[5]);
++			WR::chooseFeatId(player, net_packet->data[5]);
+ 		}
+ 	} },
+ 
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index b14c21c2..30a692f5 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -3888,7 +3888,7 @@ namespace
+ 		{ "Weapon Master", "+10 to all weapon skills" },
+ 		{ "Spellwise", "+10 to sorcery, mysticism and thaumaturgy" },
+ 		{ "Warded", "+1 magic resistance" },
+-		{ "Durable", "faster HP regeneration" },
++		{ "Durable", "regain 1 HP every 6 seconds while fed" },
+ 		{ "Frugal", "hunger grows 25% slower" },
+ 		{ "Camper", "an extra short rest per floor, safer rests" },
+ 	};
+@@ -3917,13 +3917,7 @@ namespace
+ 
+ 	void wrFeatTell(int player, const char* text)
+ 	{
+-		const Uint32 color = makeColorRGB(240, 200, 90);
+-		if ( multiplayer == SERVER && player > 0 && !players[player]->isLocalPlayer() )
+-		{
+-			messagePlayerColor(player, MESSAGE_INTERACTION, color, "%s", text); // messagePlayer forwards to clients
+-			return;
+-		}
+-		messagePlayerColor(player, MESSAGE_INTERACTION, color, "%s", text);
++		messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(240, 200, 90), "%s", text); // forwarded to clients
+ 	}
+ 
+ 	void wrFeatAnnounce(int player)
+@@ -3938,6 +3932,16 @@ namespace
+ 			wrFeatTell(player, line);
+ 		}
+ 		wrFeatTell(player, "(If you don't choose, you'll take the first on the next floor.)");
++		if ( multiplayer == SERVER && player > 0 && !players[player]->isLocalPlayer() && !client_disconnected[player] )
++		{
++			strcpy((char*)net_packet->data, "WRFO");
++			net_packet->data[4] = player;
++			for ( int k = 0; k < 3; ++k ) { net_packet->data[5 + k] = o.options[k] < 0 ? 255 : o.options[k]; }
++			net_packet->address.host = net_clients[player - 1].host;
++			net_packet->address.port = net_clients[player - 1].port;
++			net_packet->len = 8;
++			sendPacketSafe(net_sock, -1, net_packet, player - 1);
++		}
+ 	}
+ }
+ 
+@@ -3992,6 +3996,27 @@ void WR::chooseFeat(int player, int option)
+ 	printlog("[WR] feats: player %d learns %s (mask %x)", player, wrFeats[feat].name, (unsigned)featMask(st));
+ }
+ 
++void WR::chooseFeatId(int player, int feat)
++{
++	if ( player < 0 || player >= MAXPLAYERS ) { return; }
++	for ( int k = 0; k < 3; ++k )
++	{
++		if ( wrFeatOffers[player].options[k] == feat && feat >= 0 )
++		{
++			chooseFeat(player, k);
++			return;
++		}
++	}
++	wrFeatTell(player, "That feat isn't on offer any more.");
++}
++
++void WR::featOfferReceived(int player, int a, int b, int c)
++{
++	auto& o = wrFeatOffers[player];
++	const int ids[3] = { a, b, c };
++	for ( int k = 0; k < 3; ++k ) { o.options[k] = (ids[k] >= 0 && ids[k] < FEAT_COUNT) ? ids[k] : -1; }
++}
++
+ void WR::featTick()
+ {
+ 	if ( multiplayer == CLIENT || intro ) { return; }
+@@ -4022,11 +4047,28 @@ void WR::featTick()
+ 	}
+ 	// keep clients' copies of everyone's feats current
+ 	static Uint32 seenGeneration = 0;
+-	if ( seenGeneration != wrLevelGeneration || ticks % (TICKS_PER_SECOND * 15) == 0 )
++	static int seenClients = 0;
++	int clientsNow = 0;
++	for ( int i = 1; i < MAXPLAYERS; ++i ) { clientsNow |= client_disconnected[i] ? 0 : (1 << i); }
++	if ( seenGeneration != wrLevelGeneration || clientsNow != seenClients || ticks % (TICKS_PER_SECOND * 15) == 0 )
+ 	{
+ 		seenGeneration = wrLevelGeneration;
++		seenClients = clientsNow;
+ 		wrFeatDirty = (1 << MAXPLAYERS) - 1;
+ 	}
++	// Durable: 1 HP every 6 seconds while fed (a separate trickle, not a regeneration ring)
++	if ( ticks % (TICKS_PER_SECOND * 6) == 0 )
++	{
++		for ( int p = 0; p < MAXPLAYERS; ++p )
++		{
++			Stat* st = stats[p];
++			if ( !client_disconnected[p] && st && players[p] && players[p]->entity && st->HP > 0 && st->HP < st->MAXHP
++				&& st->HUNGER > 250 && hasFeat(st, FEAT_DURABLE) )
++			{
++				players[p]->entity->modHP(1);
++			}
++		}
++	}
+ 	if ( multiplayer == SERVER && wrFeatDirty )
+ 	{
+ 		for ( int p = 0; p < MAXPLAYERS; ++p )
+@@ -4053,9 +4095,20 @@ void WR::featsNewGame()
+ 	for ( auto& o : wrFeatOffers ) { o = WRFeatOffer(); }
+ }
+ 
+-static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3; /feat alone lists yours", [](int argc, const char** argv) {
++static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3 (split-screen: /feat N P for player P); /feat alone lists yours and the offer", [](int argc, const char** argv) {
++	int who = clientnum;
++	if ( argc >= 3 )
++	{
++		const int p = atoi(argv[2]) - 1;
++		if ( p >= 0 && p < MAXPLAYERS && players[p] && players[p]->isLocalPlayer() ) { who = p; }
++	}
+ 	if ( argc < 2 )
+ 	{
++		for ( int k = 0; k < 3; ++k )
++		{
++			const int f = wrFeatOffers[clientnum].options[k];
++			if ( f >= 0 ) { messagePlayer(clientnum, MESSAGE_MISC, "  %d. %s: %s", k + 1, wrFeats[f].name, wrFeats[f].text); }
++		}
+ 		std::string have;
+ 		for ( int f = 0; f < WR::FEAT_COUNT; ++f )
+ 		{
+@@ -4065,17 +4118,23 @@ static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3; /fea
+ 			WR::featsPending(clientnum));
+ 		return;
+ 	}
+-	const int option = atoi(argv[1]) - 1;
++	const int option = std::max(0, std::min(2, atoi(argv[1]) - 1));
+ 	if ( multiplayer == CLIENT )
+ 	{
++		const int feat = wrFeatOffers[clientnum].options[option];
++		if ( feat < 0 )
++		{
++			messagePlayer(clientnum, MESSAGE_MISC, "There's no feat waiting to be chosen.");
++			return;
++		}
+ 		strcpy((char*)net_packet->data, "WRFC");
+ 		net_packet->data[4] = clientnum;
+-		net_packet->data[5] = (Uint8)std::max(0, std::min(2, option));
++		net_packet->data[5] = (Uint8)feat;
+ 		net_packet->address.host = net_server.host;
+ 		net_packet->address.port = net_server.port;
+ 		net_packet->len = 6;
+ 		sendPacketSafe(net_sock, -1, net_packet, 0);
+ 		return;
+ 	}
+-	WR::chooseFeat(clientnum, option);
++	WR::chooseFeat(who, option);
+ });
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 2bf6a3e5..0d07b1bc 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -158,6 +158,8 @@ namespace WR
+ 	bool hasFeat(const Stat* st, int feat);
+ 	int featsPending(int player);
+ 	void chooseFeat(int player, int option);
++	void chooseFeatId(int player, int feat);  // host: a client's choice, checked against the current offer
++	void featOfferReceived(int player, int a, int b, int c); // client: remember the offer for /feat
+ 	void featTick();
+ 	void featsNewGame();
+ 	void repNewGame();
+-- 
+2.55.0
+
