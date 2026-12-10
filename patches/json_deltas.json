@@ -159,6 +159,84 @@
      "Not recommended for the",
      "faint of heart."
     ]
+   },
+   "class_druid": {
+    "id": 30,
+    "stats": [
+     "poor",
+     "poor",
+     "decent",
+     "average",
+     "decent",
+     "bad"
+    ],
+    "survival_complexity": [
+     4,
+     2
+    ],
+    "line_spacing": [
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     4
+    ],
+    "desc": [
+     "Druid",
+     "A keeper of the wild places,",
+     "the Druid mends wounds and",
+     "turns nature's weapons on",
+     "the dungeon's beasts.",
+     "Druids fight with staff and",
+     "shield, and know healing,",
+     "poison, webs and the",
+     "troll's own blood.",
+     "Steady and hard to kill, but",
+     "slow to finish a fight."
+    ]
+   },
+   "class_warlock": {
+    "id": 31,
+    "stats": [
+     "poor",
+     "average",
+     "poor",
+     "good",
+     "average",
+     "decent"
+    ],
+    "survival_complexity": [
+     2,
+     4
+    ],
+    "line_spacing": [
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     4
+    ],
+    "desc": [
+     "Warlock",
+     "Power bought with a pact.",
+     "The Warlock's spells drain,",
+     "curse and steal, fuelled by",
+     "a deep well of mana.",
+     "A short rest refills the",
+     "Warlock's mana completely,",
+     "so rest when you can and",
+     "spend it freely.",
+     "Frail of body: keep foes",
+     "at the end of a force bolt."
+    ]
    }
   }
  },
@@ -857,6 +935,184 @@
        "spell_breathe_fire",
        "spell_forge_jewel"
       ]
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    }
+   },
+   "class_druid": {
+    "modern": {
+     "0": {
+      "items": [
+       "quarterstaff"
+      ]
+     },
+     "1": {
+      "items": []
+     },
+     "2": {
+      "items": [
+       "food_apple"
+      ]
+     },
+     "3": {
+      "items": [
+       "potion_healing"
+      ]
+     },
+     "4": {
+      "items": []
+     },
+     "5": {
+      "items": []
+     },
+     "6": {
+      "items": [
+       "spell_healing",
+       "spell_trolls_blood",
+       "spell_spray_web",
+       "spell_poison"
+      ]
+     },
+     "7": {
+      "items": []
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    },
+    "classic": {
+     "0": {
+      "items": [
+       "quarterstaff"
+      ]
+     },
+     "1": {
+      "items": []
+     },
+     "2": {
+      "items": [
+       "food_apple"
+      ]
+     },
+     "3": {
+      "items": [
+       "potion_healing"
+      ]
+     },
+     "4": {
+      "items": []
+     },
+     "5": {
+      "items": [
+       "spell_healing"
+      ]
+     },
+     "6": {
+      "items": [
+       "spell_trolls_blood",
+       "spell_spray_web",
+       "spell_poison"
+      ]
+     },
+     "7": {
+      "items": []
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    }
+   },
+   "class_warlock": {
+    "modern": {
+     "0": {
+      "items": [
+       "iron_dagger"
+      ]
+     },
+     "1": {
+      "items": []
+     },
+     "2": {
+      "items": [
+       "sacrificial_dagger"
+      ]
+     },
+     "3": {
+      "items": [
+       "potion_healing"
+      ]
+     },
+     "4": {
+      "items": []
+     },
+     "5": {
+      "items": []
+     },
+     "6": {
+      "items": [
+       "spell_forcebolt",
+       "spell_drain_soul",
+       "spell_curse_flesh",
+       "spell_steal_weapon"
+      ]
+     },
+     "7": {
+      "items": []
+     },
+     "8": {
+      "items": []
+     },
+     "9": {
+      "items": []
+     }
+    },
+    "classic": {
+     "0": {
+      "items": [
+       "iron_dagger"
+      ]
+     },
+     "1": {
+      "items": []
+     },
+     "2": {
+      "items": [
+       "sacrificial_dagger"
+      ]
+     },
+     "3": {
+      "items": [
+       "potion_healing"
+      ]
+     },
+     "4": {
+      "items": []
+     },
+     "5": {
+      "items": [
+       "spell_forcebolt"
+      ]
+     },
+     "6": {
+      "items": [
+       "spell_drain_soul",
+       "spell_curse_flesh",
+       "spell_steal_weapon"
+      ]
+     },
+     "7": {
+      "items": []
      },
      "8": {
       "items": []

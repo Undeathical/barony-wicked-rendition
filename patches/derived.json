@@ -138,6 +138,42 @@
    "spread": 0.1,
    "tint": 0.5,
    "model_index": 2799
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Druid_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Shaman_00.png",
+   "hue": 60,
+   "tint": 0.18
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_DruidOn_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ShamanOn_00.png",
+   "hue": 60,
+   "spread": 0.2
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_DruidLocked_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_ShamanLocked_00.png",
+   "hue": 60,
+   "tint": 0.18
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Warlock_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_Accursed_00.png",
+   "hue": 280,
+   "tint": 0.18
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_WarlockOn_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_AccursedOn_00.png",
+   "hue": 280,
+   "spread": 0.2
+  },
+  {
+   "dst": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_WarlockLocked_00.png",
+   "src": "images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_Icon_AccursedLocked_00.png",
+   "hue": 280,
+   "tint": 0.18
   }
  ]
 }
