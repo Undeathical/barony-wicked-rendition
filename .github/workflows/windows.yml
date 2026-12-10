@@ -1,0 +1,223 @@
+name: windows
+
+on:
+  push:
+    branches: [ccr-ff2bca83-906385]
+    paths:
+      - .github/workflows/windows.yml
+      - dev/windows/**
+      - engine/**
+      - tools/**
+      - patches/**
+  workflow_dispatch:
+
+env:
+  BASE_COMMIT: be0e3aa2130755d7d70b3ea5d128c2636d718b13
+  VCPKG_DEFAULT_TRIPLET: x64-windows
+  VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-archives,readwrite
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone Barony and apply patches
+        shell: pwsh
+        run: |
+          git clone -c core.autocrlf=false --filter=blob:none --no-checkout https://github.com/TurningWheel/Barony.git barony
+          git -C barony checkout -b wicked-rendition $env:BASE_COMMIT
+          $patch = (Resolve-Path engine/wicked-rendition.patch).Path
+          git -C barony -c user.name=build -c user.email=build@localhost am --keep-cr $patch
+          if ($LASTEXITCODE) { throw "engine patch failed" }
+          Get-ChildItem dev/windows/patches/*.patch -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            Write-Host "applying $($_.Name)"
+            git -C barony ls-files --eol src/main.hpp
+            git -C barony -c user.name=build -c user.email=build@localhost am --keep-cr --ignore-whitespace $_.FullName
+            if ($LASTEXITCODE) { throw "$($_.Name) failed" }
+          }
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-archives
+          key: vcpkg-x64-windows-${{ hashFiles('.github/workflows/windows.yml') }}
+          restore-keys: vcpkg-x64-windows-
+
+      - name: Install dependencies (vcpkg)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-archives | Out-Null
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows `
+            sdl2 sdl2-image sdl2-net sdl2-ttf libpng zlib physfs rapidjson dirent glew
+          if ($LASTEXITCODE) { throw "vcpkg failed" }
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $inst = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
+          cmake -S barony -B build -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" `
+            -DCMAKE_PREFIX_PATH="$inst" `
+            -DCMAKE_LIBRARY_PATH="$inst\lib;$inst\lib\manual-link" `
+            -DFMOD_ENABLED=OFF -DOPENAL_ENABLED=OFF `
+            -DSTEAMWORKS_ENABLED=0 -DEOS_ENABLED=0 -DPLAYFAB_ENABLED=0 -DCURL_ENABLED=0 -DOPUS_ENABLED=0 -DTHEORAPLAYER_ENABLED=0 `
+            "-DCMAKE_CXX_FLAGS=/std:c++17 /Zc:__cplusplus /bigobj /EHsc /MP /w /I$inst\include /I$inst\include\SDL2" `
+            "-DCMAKE_EXE_LINKER_FLAGS=/LIBPATH:$inst\lib glew32.lib" `
+            "-DCMAKE_C_FLAGS=/w /I$inst\include /I$inst\include\SDL2"
+          if ($LASTEXITCODE) { throw "configure failed" }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --target barony -- /v:minimal 2>&1 | Tee-Object build.log
+          if ($LASTEXITCODE) { throw "build failed" }
+
+      - name: Show build errors
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path build.log) {
+            $errs = Select-String -Path build.log -Pattern 'error ' | Select-Object -First 40 | ForEach-Object { $_.Line.Trim() }
+            "``````" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+            Get-Content build.log -Tail 150 | Out-File $env:GITHUB_STEP_SUMMARY -Append
+            "``````" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+            foreach ($e in $errs) { Write-Host "::error::$($e -replace '[\r\n%]',' ')" }
+          }
+
+      - name: Collect artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $exe = Get-ChildItem build -Recurse -Filter barony.exe | Select-Object -First 1
+          Copy-Item $exe.FullName out/
+          # DLLs: take those applocal copied next to the exe, else from vcpkg bin
+          Get-ChildItem $exe.DirectoryName -Filter *.dll | Copy-Item -Destination out/
+          if (-not (Get-ChildItem out -Filter SDL2.dll)) {
+            Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" -Filter *.dll | Copy-Item -Destination out/
+          }
+          Get-ChildItem out | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: barony-wr-windows
+          path: out/
+
+  converter:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build wr-convert.exe (PyInstaller)
+        shell: pwsh
+        run: |
+          # the tools use only the standard library (checked: no PIL/numpy), so PyInstaller is the only dependency
+          python -m pip install --upgrade pip pyinstaller
+          pyinstaller --onefile --console --name wr-convert --exclude-module tkinter --noconfirm `
+            --specpath pyi-build --workpath pyi-build/work --distpath dist dev/windows/wr_install_entry.py
+          if ($LASTEXITCODE) { throw "pyinstaller failed" }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Smoke test (no game files needed)
+        shell: pwsh
+        run: |
+          $env:WR_PKG_DIR = $PWD.Path        # the repo has tools/ and patches/ at its root
+          .\dist\wr-convert.exe --help
+          if ($LASTEXITCODE) { throw "--help failed" }
+          .\dist\wr-convert.exe --version
+          if ($LASTEXITCODE) { throw "--version failed" }
+          .\dist\wr-convert.exe selftest
+          if ($LASTEXITCODE) { throw "selftest failed" }
+          if (Test-Path tools/index_maps.json) { throw "the converter wrote into tools/ during selftest" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wr-convert
+          path: dist/wr-convert.exe
+
+  installer:
+    needs: [build, converter]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: barony-wr-windows
+          path: dl/game
+      - uses: actions/download-artifact@v4
+        with:
+          name: wr-convert
+          path: dl/conv
+
+      - name: Assemble the package
+        shell: pwsh
+        run: |
+          $p = 'pkg'
+          New-Item -ItemType Directory -Force "$p/bin" | Out-Null
+          Copy-Item dev/windows/install.bat, dev/windows/install.ps1 $p
+          Copy-Item dev/windows/README-windows.txt $p
+          Copy-Item dl/game/* "$p/bin" -Recurse
+          Copy-Item dl/conv/wr-convert.exe $p
+          Copy-Item tools, patches $p -Recurse
+          Get-ChildItem $p -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+          Copy-Item LICENSE, NOTICE.md $p -ErrorAction SilentlyContinue
+          Get-ChildItem $p -Recurse -File | Measure-Object Length -Sum | ForEach-Object { "package: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
+          Get-ChildItem $p | Format-Table Name, Length
+
+      - name: install.ps1 parses and passes PSScriptAnalyzer (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          foreach ($f in 'pkg\install.ps1', 'dev\windows\ci-test-installer.ps1') {
+            $errs = $null; $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$tokens, [ref]$errs)
+            foreach ($e in $errs) { Write-Host "::error file=$f,line=$($e.Extent.StartLineNumber)::$($e.Message)" }
+            if ($errs.Count) { throw "$f has syntax errors" }
+            Write-Host "$f parses"
+          }
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+            Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null
+            Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck
+          }
+          $res = Invoke-ScriptAnalyzer -Path pkg\install.ps1 -Severity Error, Warning `
+            -ExcludeRule PSAvoidUsingWriteHost, PSUseShouldProcessForStateChangingFunctions, PSUseApprovedVerbs, PSAvoidUsingEmptyCatchBlock
+          $res | Format-Table RuleName, Severity, Line, Message -AutoSize -Wrap
+          if (@($res | Where-Object Severity -eq 'Error').Count) { throw "PSScriptAnalyzer errors" }
+
+      - name: wr-convert.exe smoke test from the package
+        shell: pwsh
+        run: |
+          $env:WR_PKG_DIR = (Resolve-Path pkg).Path
+          .\pkg\wr-convert.exe --help
+          .\pkg\wr-convert.exe selftest
+          if ($LASTEXITCODE) { throw "selftest failed" }
+          # a missing Barony must give a clear error, not a traceback
+          $env:BARONY_DIR = "$PWD\nope"; $env:BARONY_WORKSHOP_DIR = "$PWD\nope2"; $env:BARONY_WR_USER_DIR = "$PWD\nope3"
+          $out = & .\pkg\wr-convert.exe convert "$PWD\out-test" 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -eq 0 -or $out -notmatch 'does not look like a Barony folder') { throw "expected a clean error" }
+          Remove-Item Env:BARONY_DIR, Env:BARONY_WORKSHOP_DIR, Env:BARONY_WR_USER_DIR
+          exit 0   # pwsh would otherwise end with the converter's expected exit code 1
+
+      - name: Installer test with a fake Steam
+        shell: powershell
+        run: .\dev\windows\ci-test-installer.ps1 -Pkg pkg
+
+      - name: Windows hazards in tools/ (informational)
+        shell: pwsh
+        run: |
+          $pat = 'os\.symlink|os\.getuid|fcntl|/tmp|shell\s*=\s*True|\.local/share|os\.chmod|readlink|open\([^)]*\)\.(read|write)'
+          "``````" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+          Select-String -Path tools\*.py -Pattern $pat | ForEach-Object { "$($_.Filename):$($_.LineNumber): $($_.Line.Trim())" } | Out-File $env:GITHUB_STEP_SUMMARY -Append
+          "``````" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: barony-wr-windows-installer
+          path: pkg/
