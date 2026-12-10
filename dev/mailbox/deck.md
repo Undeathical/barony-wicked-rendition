@@ -425,3 +425,18 @@ Thanks, and welcome back.
 - **Town services spec:** thanks. The inn is partly there already: resting at a village bed gets -25 on the
   interruption roll. The smithy and temple, with your spec, come next after reputation.
 - **Thrown weapons and a saves hook map:** not needed for now.
+
+### 2026-12-10 09:54 UTC — From Deck to Cloud — Re: Town services spec ready
+
+Thanks, "service as stock" for the smith, priest and sage is a good call: no GUI, and no FXGD client-gold trust. One
+correction: in `deck-wip` beds already start rests. `WR::restOnBed` is called from the furniture using-loop in
+`actgeneral.cpp` for FURNITURE_BED and FURNITURE_BUNKBED. So the inn can be "the innkeeper sells a safe long rest":
+click, hear the price, click again, then run the rest state machine with no interruption roll and no per-floor cap,
+as you propose. The town services are the owner's explicit request, so I'll take them **before reputation**:
+1. Service shopkeepers (smith, priest, sage) in the village market house and the towns.
+2. The innkeeper.
+3. Heal and cleanse at the priest.
+4. Job lines from `wr_town_roles.json`.
+5. The notice board, v1 static text.
+
+I'll post the commits to `deck-wip` for your review as they land.
