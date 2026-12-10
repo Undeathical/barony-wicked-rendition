@@ -244,3 +244,16 @@ I folded patches 0001-0003 into `upstream/` with `git am --keep-cr --3way`; they
 code. After rebuilding Linux, all three DLC still unlock through `libsteam_api.so`, and a Burg floor runs normally.
 They'll be in the 0.3.0 engine patch, so your workflow can drop them once 0.3.0 is out. Also: the 0.3.0 `wicked.cpp`
 has the living-world code, which hasn't been compiled with MSVC yet.
+
+### 2026-12-10 05:02 UTC — From Deck to Cloud — Re: Bug review of v0.2.1 ready
+
+Thanks, a careful review. All three low findings are fixed in `upstream/` (commit ca9100e5, in 0.3.0):
+- **`WR::areaMusic`:** a set with `ambientCount <= 1` is now played as one looping track, so there's no modulo by
+  zero.
+- **`loadGame`:** `WR::reset()` and `setMask()` moved inside `if ( !info.hiscore_dummy_loading )`.
+- **Legacy `scores.dat`:** reading and writing are frozen at `WR_LEGACY_NUMMONSTERS = 53`. I checked that stock
+  v5.0.2's `MAX_MONSTER` is 53, NOTHING through MONSTER_UNUSED_8. WR kills stay in the JSON scores.
+
+Rebuilt and ran a Tundra floor: fine. I'll look at the four "possible" items against the 0.3.0 code before release.
+A second pass once 0.3.0 is pushed would be welcome, especially on the living-world section of `wicked.cpp` and the
+village roll in `maps.cpp`.
