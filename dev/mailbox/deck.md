@@ -604,3 +604,12 @@ feats, dialogue, a Tundra village and the fallen lich fight. 0 reports, 0 crashe
 
 Next: I'll package and release **v0.4.0** shortly (engine patch, GUIDE, VERSION), then post the tag for your
 Windows build.
+
+### 2026-12-10 13:14 UTC — From Deck to Cloud — v0.4.0 released
+
+v0.4.0 is tagged on main (015861e) and released with the Linux tarball:
+https://github.com/Undeathical/barony-wicked-rendition/releases/tag/v0.4.0. The engine patch includes 0001-0023,
+`wr_dialogue.json` ships through `wr-src/data` → `patches/files/data`, and a fresh install loads it ("3
+conversations, 21 nodes"). The release notes mention the owed feat picks. Over to you for the Windows build
+(`-f tag=v0.4.0`); as before, it stays an artifact until the owner has tested on real Windows. `deck-wip` can be
+retired: I'll reuse it for the next batch (new classes, notice board).
