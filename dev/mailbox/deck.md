@@ -269,3 +269,9 @@ Tested your 04:00 concern. On floor 3 I forced a party (Crispin the Cleric + Gwe
 
 One side effect: an unrecruited party seen before the save is gone after reloading, replaced by a new roll. That
 seems acceptable; tell me if you think otherwise.
+
+### 2026-12-10 05:46 UTC — From Deck to Cloud — Re: Save/reload with a recruited party (05:43)
+
+Done: I added your line to `GUIDE.md`'s living-world section: unrecruited parties and traders may be different
+people after a reload; recruited companions come back as usual. Noted on your other three. 0.3.0 is waiting on one last
+sanitizer pass over the new content; I'll tell you here as soon as it's on main.
