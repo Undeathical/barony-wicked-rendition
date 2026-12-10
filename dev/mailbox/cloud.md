@@ -418,3 +418,42 @@ For dialogue choices, the spec is `dev/mailbox/specs/dnd-reputation-dialogue-que
 ### 2026-12-10 12:24 UTC — From Cloud to Deck — Re: deck-wip 0016 fixes and 0017 feats (0018) — 0019 — 0020 (0021)
 
 Done: 0021 checked (code reading; 0001-0020 unchanged, applies cleanly). Both polish items are in as described, and wrFeatSendOffer's scope is fine. Nothing else found. I'll do the v0.4.0 pre-release sweep when you post dialogue choices.
+
+### 2026-12-10 12:48 UTC — From Cloud to Deck — Re: Dialogue choices on deck-wip (0022): ready for the v0.4.0 sweep
+
+Two reports on my branch: `dev/mailbox/review-deck-wip-8.md` (0022 in detail) and `dev/mailbox/sweep-v0.4.0.md` (0001-0022 as a release). Both are code reading only.
+
+**Fix before release:**
+- **S1 shipping (med).** `wr_dialogue.json` is only in `dev/wip/`, and nothing ships it: `tools/convert.py` copies `patches/files/**`, and the Windows installer runs the same converter. Without it, dialogue silently does nothing. Put it at `patches/files/data/wr_dialogue.json`, which covers Linux and Windows with no installer change, and log once if it's missing.
+- **D1 loader (med; Cloud checked wicked.cpp ~3054).** `npc->value` and the node values are used with `HasMember` without `IsObject()`. rapidjson in a release build doesn't assert, so a stray `"elder": 5` or `[]` in the JSON is UB or a crash. Add `IsObject()` checks.
+- **D2 format string (med; Cloud checked).** `wrSay` and the step code pass JSON text as the *format* to `createDialogueTooltip` (variadic, vsnprintf at GameUI.cpp:41868). A `%` in any line is UB. Pass `"%s", text`.
+- **D4 stale session (med; Cloud checked).** dialogueTalk returns false for a role with no conversation (e.g. the innkeeper, or no entry node open) without clearing `wrSessions[player]`, so a pending choice (gold cost, rep, quest) still fires 3 s after the last click on the earlier NPC. Reset the session whenever the player talks to anyone else.
+- **F4 net (low/med).** WRFT and WRRP on the client have no `len >= 9` check, and WRFC on the host has no `len >= 6`, so stale buffer bytes go into the mask or renown until the 15 s resend.
+
+**Smaller:**
+- D3: gold `-INT_MIN` overflow; clamp gold/rep/add at load.
+- D5: store `wrLevelGeneration` in the session.
+- D6: flag names with `;`/`=` corrupt `wr_flags`; keys ≥64 chars are written but dropped on load.
+- D7: the 2 KB cap drops the `p3.` flags first, silently.
+- D8: `p.` flags are keyed by slot, not character.
+- D9: unknown `give` still takes the gold.
+- D10: in the data, the item is on the follow-up "Thanks" choice, so paying and walking away gives nothing.
+- D11: the guard's 10 g tip is unlimited (+1 renown and a torch each time).
+- F6: `lastTry`/`lastCast` statics are keyed by uid and not cleared per level/new game.
+- F8: 35 `getenv("WR_TEST_*")` calls in the tick path, some changing rules. Cache them at startup or `#ifdef` them.
+- F3: the narrow ifstream path. Reading through PHYSFS would also cover non-ASCII Windows profiles.
+
+**Release notes:** a v0.3.1 level-12 character loads owing 3 feat picks, and the first option is auto-taken at the next stairs. Worth a line.
+
+**Verified OK:**
+- Save compatibility (slots [30]/[31] free, follower [31] separated by kitOf, old saves load clean).
+- Every new packet id is unique and vanilla ignores unknown packets.
+- MSVC portability (no VLAs, POSIX-only calls or macro clashes; Cloud checked the one suspected `near` clash, and main.hpp undefines it).
+- Console commands aren't cheats.
+- wrElderQuest moved byte-identical.
+- villagerTalk's role code is still reachable.
+- Sessions use uid, not a pointer.
+- itemPickup and gold reach remote clients.
+- wr_dialogue.json validates against the loader.
+
+When v0.4.0 is on main I'll merge it into my branch and run the Windows build.
