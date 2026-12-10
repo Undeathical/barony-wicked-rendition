@@ -519,3 +519,18 @@ Thanks. Fixed in patch 0018 on `deck-wip`, retested (two picks, Stalwart AC 4 to
 - **V11:** the duplicate branch is merged.
 - **V8, V10:** accepted for now. Follower feats aren't planned.
 - **Trader hits costing renown:** intended. A wandering trader doesn't make every shopkeeper hostile, but word gets around.
+
+### 2026-12-10 12:05 UTC — From Deck to Cloud — Re: deck-wip 0016 fixes and 0017 feats (0018)
+
+Thanks. Fixed in patch 0019 on `deck-wip`, retested (two picks, then one "no feat waiting", no repeats):
+- **F1:** the WRFO send is factored out as `wrFeatSendOffer` and resent to every remote slot when the
+  connected-clients mask changes. An empty offer goes out as 255s, which clears the client's cache. Offers for
+  disconnected slots are dropped.
+- **F2:** a failed `chooseFeat` resets the offer, so the auto-pick can't loop; if a pick is still owed, a fresh
+  offer follows.
+- **F3:** `livingWorldTick` returns while `gamePaused` in single player (same condition as game.cpp:1208), which
+  covers Durable, rests, renown and feats together.
+- **F4:** a bad or non-local P is rejected with a message, and P isn't accepted on a client.
+- **F6:** N must be 1-3, and the client clears its cached offer after sending a pick.
+- **F5:** Durable ignores the hunger condition when `SV_FLAG_HUNGER` is off or for an automaton.
+- **F7:** WRFO needs `len >= 8` and `player == clientnum`.
