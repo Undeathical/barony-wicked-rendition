@@ -115,6 +115,7 @@
    "entry": [
     "wary",
     "first",
+    "again_tip",
     "again"
    ],
    "nodes": {
@@ -166,12 +167,34 @@
        "action": "rumour"
       },
       {
+       "text": "Nothing. Carry on.",
+       "next": "carry"
+      }
+     ]
+    },
+    "tip": {
+     "text": "Much obliged. Take this torch, you'll need it more than me."
+    },
+    "carry": {
+     "text": "Stay sharp."
+    },
+    "again_tip": {
+     "flag": "p.guard_tips",
+     "flag_max": 0,
+     "text": "Quiet watch so far. Need something?",
+     "choices": [
+      {
+       "text": "Seen anything strange?",
+       "action": "rumour"
+      },
+      {
        "text": "Here, for the watch. (10 gold)",
        "gold": -10,
        "rep": 1,
        "add": {
         "p.guard_tips": 1
        },
+       "give": "torch",
        "next": "tip"
       },
       {
@@ -179,19 +202,6 @@
        "next": "carry"
       }
      ]
-    },
-    "tip": {
-     "text": "Much obliged. Take this, you'll need it more than me.",
-     "choices": [
-      {
-       "text": "Thanks.",
-       "give": "torch",
-       "next": "carry"
-      }
-     ]
-    },
-    "carry": {
-     "text": "Stay sharp."
     }
    }
   },
@@ -219,6 +229,7 @@
        "add": {
         "p.charity": 1
        },
+       "give": "bread",
        "next": "grateful"
       },
       {
@@ -232,14 +243,7 @@
      ]
     },
     "grateful": {
-     "text": "Bless you! Here, it's not much, but it's what I have.",
-     "choices": [
-      {
-       "text": "Thank you.",
-       "give": "bread",
-       "next": "end"
-      }
-     ]
+     "text": "Bless you! Here, it's not much, but take this bread."
     },
     "sigh": {
      "text": "Aye. Hard times for everyone."

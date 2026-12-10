@@ -1,0 +1,244 @@
+From 39ac5d6809a216147ba7d6287acf97d468fe2eea Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 07:11:08 -0600
+Subject: Fixes from Cloud's v0.4.0 sweep: dialogue JSON read via PHYSFS with
+ IsObject checks and a missing-file log; NPC text passed as %s; a pending
+ answer is dropped when you talk to anyone else or the level changes; values
+ clamped and flag names/items checked at load; flags capped at 4 KB with a
+ count of drops; length checks on WRRP/WRFT/WRFC; per-level persuade/cleric
+ timers cleared
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/net.cpp    |  6 ++---
+ src/wicked.cpp | 72 +++++++++++++++++++++++++++++++++++++-------------
+ 2 files changed, 57 insertions(+), 21 deletions(-)
+
+diff --git a/src/net.cpp b/src/net.cpp
+index 8a54ce58..17ad62e0 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -6622,7 +6622,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 	// Wicked Rendition port: a player's feats (MISC_FLAGS[30])
+ 	{ 'WRFT', []() {
+ 		const int player = net_packet->data[4];
+-		if ( player >= 0 && player < MAXPLAYERS && stats[player] )
++		if ( net_packet->len >= 9 && player >= 0 && player < MAXPLAYERS && stats[player] )
+ 		{
+ 			stats[player]->MISC_FLAGS[30] = (Sint32)SDLNet_Read32(&net_packet->data[5]);
+ 		}
+@@ -6631,7 +6631,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 	// Wicked Rendition port: a player's renown (MISC_FLAGS[31])
+ 	{ 'WRRP', []() {
+ 		const int player = net_packet->data[4];
+-		if ( player >= 0 && player < MAXPLAYERS && stats[player] )
++		if ( net_packet->len >= 9 && player >= 0 && player < MAXPLAYERS && stats[player] )
+ 		{
+ 			stats[player]->MISC_FLAGS[31] = (Sint32)SDLNet_Read32(&net_packet->data[5]);
+ 		}
+@@ -6975,7 +6975,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
+ 	// Wicked Rendition port: a client chose a feat
+ 	{ 'WRFC', []() {
+ 		const int player = net_packet->data[4];
+-		if ( player > 0 && player < MAXPLAYERS && !client_disconnected[player]
++		if ( net_packet->len >= 6 && player > 0 && player < MAXPLAYERS && !client_disconnected[player]
+ 			&& net_packet->address.host == net_clients[player - 1].host && net_packet->address.port == net_clients[player - 1].port )
+ 		{
+ 			WR::chooseFeatId(player, net_packet->data[5]);
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 497acad7..0b30c3f2 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -2055,6 +2055,8 @@ namespace
+ 	{
+ 		static std::map<Uint32, Uint32> lastCast;
+ 		static Uint32 lastScan = 0;
++		static Uint32 castGeneration = 0;
++		if ( castGeneration != wrLevelGeneration ) { castGeneration = wrLevelGeneration; lastCast.clear(); lastScan = 0; }
+ 		if ( ticks - lastScan < TICKS_PER_SECOND / 2 )
+ 		{
+ 			return;
+@@ -2833,6 +2835,8 @@ bool WR::tryPersuade(int player, Entity* monster, Stat* ms)
+ 		return false; // story NPCs and already-calm humans
+ 	}
+ 	static std::map<Uint32, Uint32> lastTry; // one attempt per human per minute
++	static Uint32 tryGeneration = 0;
++	if ( tryGeneration != wrLevelGeneration ) { tryGeneration = wrLevelGeneration; lastTry.clear(); }
+ 	auto it = lastTry.find(monster->getUID());
+ 	if ( it != lastTry.end() && ticks - it->second < TICKS_PER_SECOND * 60 )
+ 	{
+@@ -2904,7 +2908,7 @@ namespace
+ 		if ( players[player] && players[player]->isLocalPlayer() && who )
+ 		{
+ 			players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(who->getUID(),
+-				Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, text);
++				Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, "%s", text);
+ 		}
+ 	}
+ 
+@@ -3017,7 +3021,7 @@ namespace
+ 	std::map<std::string, WRDNpc> wrDialogue;
+ 	bool wrDialogueLoaded = false;
+ 	std::map<std::string, int> wrFlags;
+-	struct WRDSession { Uint32 npc = 0; std::string role, node; int shown = -1; Uint32 lastClick = 0; real_t px = 0, py = 0; };
++	struct WRDSession { Uint32 npc = 0; std::string role, node; int shown = -1; Uint32 lastClick = 0; real_t px = 0, py = 0; Uint32 generation = 0; };
+ 	WRDSession wrSessions[MAXPLAYERS];
+ 
+ 	std::string wrFlagKey(int player, const std::string& name)
+@@ -3026,16 +3030,29 @@ namespace
+ 		return name; // "g.<name>": the whole party
+ 	}
+ 
++	const std::map<std::string, ItemType> wrDialogueItems = {
++		{ "healing potion", POTION_HEALING }, { "extra healing potion", POTION_EXTRAHEALING },
++		{ "cure ailment potion", POTION_CUREAILMENT }, { "scroll of identify", SCROLL_IDENTIFY },
++		{ "scroll of magic mapping", SCROLL_MAGICMAPPING }, { "scroll of repair", SCROLL_REPAIR },
++		{ "bread", FOOD_BREAD }, { "torch", TOOL_TORCH },
++	};
++
+ 	void wrDialogueLoad()
+ 	{
+ 		wrDialogueLoaded = true;
+ 		wrDialogue.clear();
+-		const char* dir = PHYSFS_getRealDir("data/wr_dialogue.json");
+-		if ( !dir ) { return; }
+-		std::ifstream in(std::string(dir) + PHYSFS_getDirSeparator() + "data/wr_dialogue.json");
+-		std::stringstream ss; ss << in.rdbuf();
++		PHYSFS_File* f = PHYSFS_openRead("data/wr_dialogue.json");
++		if ( !f )
++		{
++			printlog("[WR] dialogue: data/wr_dialogue.json is missing; villagers keep their old lines");
++			return;
++		}
++		const PHYSFS_sint64 len = PHYSFS_fileLength(f);
++		std::string text(len > 0 && len < (1 << 22) ? (size_t)len : 0, '\0');
++		if ( !text.empty() ) { PHYSFS_readBytes(f, &text[0], text.size()); }
++		PHYSFS_close(f);
+ 		rapidjson::Document d;
+-		d.Parse(ss.str().c_str());
++		d.Parse(text.c_str());
+ 		if ( d.HasParseError() || !d.IsObject() || !d.HasMember("npcs") || !d["npcs"].IsObject() )
+ 		{
+ 			printlog("[WR] dialogue: data/wr_dialogue.json didn't parse");
+@@ -3053,6 +3070,7 @@ namespace
+ 		int nodes = 0;
+ 		for ( auto npc = d["npcs"].MemberBegin(); npc != d["npcs"].MemberEnd(); ++npc )
+ 		{
++			if ( !npc->value.IsObject() ) { continue; }
+ 			WRDNpc& n = wrDialogue[npc->name.GetString()];
+ 			const auto& nv = npc->value;
+ 			if ( nv.HasMember("entry") && nv["entry"].IsArray() )
+@@ -3063,6 +3081,7 @@ namespace
+ 			for ( auto nd = nv["nodes"].MemberBegin(); nd != nv["nodes"].MemberEnd(); ++nd )
+ 			{
+ 				const auto& v = nd->value;
++				if ( !v.IsObject() ) { continue; }
+ 				WRDNode node;
+ 				node.text = str(v, "text");
+ 				node.repMin = num(v, "rep_min", -1000); node.repMax = num(v, "rep_max", 1000);
+@@ -3076,8 +3095,23 @@ namespace
+ 						if ( !c.IsObject() || node.choices.size() >= 4 ) { continue; }
+ 						WRDChoice ch;
+ 						ch.text = str(c, "text"); ch.next = str(c, "next"); ch.action = str(c, "action"); ch.give = str(c, "give");
+-						ch.rep = num(c, "rep", 0); ch.gold = num(c, "gold", 0);
++						ch.rep = std::max(-50, std::min(50, num(c, "rep", 0)));
++						ch.gold = std::max(-100000, std::min(100000, num(c, "gold", 0)));
+ 						pairs(c, "set", ch.set); pairs(c, "add", ch.add);
++						auto okKey = [](const std::string& k) { return k.size() >= 3 && k.size() < 48 && k.find_first_of(";=") == std::string::npos
++							&& (k.compare(0, 2, "g.") == 0 || k.compare(0, 2, "p.") == 0); };
++						for ( auto* v2 : { &ch.set, &ch.add } )
++						{
++							v2->erase(std::remove_if(v2->begin(), v2->end(), [&](const std::pair<std::string, int>& kv) {
++								if ( !okKey(kv.first) ) { printlog("[WR] dialogue: flag name '%s' ignored (g.<name> or p.<name>, no ; or =)", kv.first.c_str()); return true; }
++								return false; }), v2->end());
++							for ( auto& kv : *v2 ) { kv.second = std::max(-100000, std::min(100000, kv.second)); }
++						}
++						if ( !ch.give.empty() && !wrDialogueItems.count(ch.give) )
++						{
++							printlog("[WR] dialogue: unknown item '%s' to give; ignored", ch.give.c_str());
++							ch.give.clear();
++						}
+ 						node.choices.push_back(ch);
+ 					}
+ 				}
+@@ -3128,12 +3162,6 @@ namespace
+ 			"(Talk again to step through the answers; pause to give the one shown.)");
+ 	}
+ 
+-	const std::map<std::string, ItemType> wrDialogueItems = {
+-		{ "healing potion", POTION_HEALING }, { "extra healing potion", POTION_EXTRAHEALING },
+-		{ "cure ailment potion", POTION_CUREAILMENT }, { "scroll of identify", SCROLL_IDENTIFY },
+-		{ "scroll of magic mapping", SCROLL_MAGICMAPPING }, { "scroll of repair", SCROLL_REPAIR },
+-		{ "bread", FOOD_BREAD }, { "torch", TOOL_TORCH },
+-	};
+ }
+ 
+ bool wrElderQuest(int player, Entity* villager);
+@@ -3147,13 +3175,15 @@ void WR::flagsReset()
+ std::string WR::flagsToString()
+ {
+ 	std::string out;
++	int dropped = 0;
+ 	for ( auto& kv : wrFlags )
+ 	{
+ 		if ( kv.second == 0 ) { continue; }
+ 		std::string add = kv.first + "=" + std::to_string(kv.second) + ";";
+-		if ( out.size() + add.size() > 2000 ) { printlog("[WR] dialogue: too many flags to save; some are dropped"); break; }
++		if ( out.size() + add.size() > 4000 ) { ++dropped; continue; }
+ 		out += add;
+ 	}
++	if ( dropped ) { printlog("[WR] dialogue: %d flags didn't fit in the save and were dropped", dropped); }
+ 	return out;
+ }
+ 
+@@ -3166,7 +3196,7 @@ void WR::flagsFromString(const std::string& s)
+ 		const size_t end = s.find(';', pos);
+ 		const std::string rec = s.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+ 		const size_t eq = rec.find('=');
+-		if ( eq != std::string::npos && eq > 0 && eq < 64 )
++		if ( eq != std::string::npos && eq > 0 && eq < 64 && rec.find_first_of(";") == std::string::npos )
+ 		{
+ 			wrFlags[rec.substr(0, eq)] = std::max(-1000000, std::min(1000000, atoi(rec.c_str() + eq + 1)));
+ 		}
+@@ -3180,8 +3210,12 @@ bool WR::dialogueTalk(int player, Entity* npc, const std::string& role)
+ 	if ( multiplayer == CLIENT || !npc || player < 0 || player >= MAXPLAYERS ) { return false; }
+ 	if ( !wrDialogueLoaded ) { wrDialogueLoad(); }
+ 	auto conv = wrDialogue.find(role);
+-	if ( conv == wrDialogue.end() ) { return false; }
+ 	WRDSession& ses = wrSessions[player];
++	if ( ses.npc && (ses.npc != npc->getUID() || ses.generation != wrLevelGeneration) )
++	{
++		ses = WRDSession(); // talking to someone else drops the old conversation (and its pending answer)
++	}
++	if ( conv == wrDialogue.end() ) { return false; }
+ 	if ( ses.npc == npc->getUID() && ticks - ses.lastClick < TICKS_PER_SECOND * 15 )
+ 	{
+ 		auto nd = conv->second.nodes.find(ses.node);
+@@ -3196,7 +3230,7 @@ bool WR::dialogueTalk(int player, Entity* npc, const std::string& role)
+ 			if ( players[player]->isLocalPlayer() )
+ 			{
+ 				players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(players[player]->entity->getUID(),
+-					Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, nd->second.choices[ses.shown].text.c_str());
++					Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, "%s", nd->second.choices[ses.shown].text.c_str());
+ 			}
+ 			return true;
+ 		}
+@@ -3208,6 +3242,7 @@ bool WR::dialogueTalk(int player, Entity* npc, const std::string& role)
+ 		{
+ 			ses = WRDSession();
+ 			ses.npc = npc->getUID();
++			ses.generation = wrLevelGeneration;
+ 			ses.role = role;
+ 			ses.node = id;
+ 			wrDialogueShow(player, npc, ses, nd->second);
+@@ -3224,6 +3259,7 @@ void WR::dialogueTick()
+ 	{
+ 		WRDSession& ses = wrSessions[p];
+ 		if ( !ses.npc ) { continue; }
++		if ( ses.generation != wrLevelGeneration ) { ses = WRDSession(); continue; }
+ 		Entity* npc = uidToEntity(ses.npc);
+ 		Entity* pe = players[p] ? players[p]->entity : nullptr;
+ 		if ( !npc || !pe || client_disconnected[p] || !npc->getStats() || npc->getStats()->HP <= 0
+-- 
+2.55.0
+
