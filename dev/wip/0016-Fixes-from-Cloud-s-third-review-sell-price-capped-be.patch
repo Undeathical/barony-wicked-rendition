@@ -1,0 +1,190 @@
+From 6caa634237ebccd22ea05ac703859570f2a967a0 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 04:55:24 -0600
+Subject: Fixes from Cloud's third review: sell price capped below the buy-back
+ price (no Hero buy/sell loop); renown sent on level load and when a client
+ joins; villagers re-checked every second; merchant death counted once; renown
+ statics reset on a new game; innkeeper tells 'can't sleep' from 'room taken';
+ no quest credit for traders
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp |  3 ++-
+ src/items.cpp  |  6 ++++--
+ src/wicked.cpp | 55 ++++++++++++++++++++++++++++++++++++++++++--------
+ src/wicked.hpp |  2 ++
+ 4 files changed, 55 insertions(+), 11 deletions(-)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index c2a2b104..4b52139e 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -18677,7 +18677,8 @@ void Entity::awardXP(Entity* src, bool share, bool root)
+ 		// a follower's kill counts for its player.
+ 		Entity* credit = behavior == &actPlayer ? this : monsterAllyGetPlayerLeader();
+ 		const bool victimFriendly = src->monsterAllyGetPlayerLeader() != nullptr
+-			|| srcStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY || !srcStats->getAttribute("wr_villager").empty();
++			|| srcStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY || !srcStats->getAttribute("wr_villager").empty()
++			|| srcStats->type == SHOPKEEPER || !srcStats->getAttribute("wr_trader").empty();
+ 		WR::repOnKill(this, src, srcStats);
+ 		if ( credit && credit->behavior == &actPlayer && !victimFriendly )
+ 		{
+diff --git a/src/items.cpp b/src/items.cpp
+index 9fe09374..ad05811b 100644
+--- a/src/items.cpp
++++ b/src/items.cpp
+@@ -6599,12 +6599,14 @@ int Item::sellValue(const int player) const
+ 	// result
+ 	value = std::max(1, value);
+ 
++	// Wicked Rendition port: renown; a sale never pays as much as buying the item back (no buy/sell loop)
++	const int buyBack = player >= 0 ? std::max(1, buyValue(player) - 1) : 0x7FFFFFFF;
+ 	if ( itemTypeIsQuiver(type) )
+ 	{
+-		return WR::renownSell(player, std::min(value, this->getGoldValue()) * count, this->getGoldValue() * count);
++		return std::min(buyBack, WR::renownSell(player, std::min(value, this->getGoldValue()) * count, this->getGoldValue() * count));
+ 	}
+ 
+-	return WR::renownSell(player, std::min(value, this->getGoldValue()), this->getGoldValue()); // WR: renown
++	return std::min(buyBack, WR::renownSell(player, std::min(value, this->getGoldValue()), this->getGoldValue()));
+ }
+ 
+ /*-------------------------------------------------------------------------------
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 3e21b03d..c70a94db 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -2955,11 +2955,16 @@ bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
+ 				wrSay(player, villager, "You're a little short, friend. Come back with the coin.");
+ 				return true;
+ 			}
+-			if ( !WR::restStartInn(player) )
++			if ( WR::restBusy() )
+ 			{
+ 				wrSay(player, villager, "Someone's already in that room. Give it a moment.");
+ 				return true;
+ 			}
++			if ( !WR::restStartInn(player) )
++			{
++				wrSay(player, villager, "You look too wound up to sleep. Keep your coin.");
++				return true;
++			}
+ 			wrGiveGold(player, -price);
+ 			snprintf(text, sizeof(text), "That's %d gold. Sleep well; nothing gets past my door.", price);
+ 			wrSay(player, villager, text);
+@@ -3419,8 +3424,14 @@ bool WR::restStartInn(int player)
+ 	return wrStartRest(); // charged by the innkeeper only if the player actually fell asleep
+ }
+ 
++bool WR::restBusy()
++{
++	return wrRest.state != REST_IDLE;
++}
++
+ void WR::restNewGame()
+ {
++	repNewGame();
+ 	wrShortRestsUsed = wrLongRestsUsed = 0;
+ 	wrRestFloorKey = 0xFFFFFFFF;
+ }
+@@ -3572,6 +3583,8 @@ namespace
+ 	int wrRepDirty = 0;           // players whose renown must be sent to clients
+ 	Uint32 wrRepTurnedGeneration = 0; // level build on which villagers turned on the party
+ 	std::set<std::pair<int, Uint32>> wrRepHits; // (player, shopkeeper) pairs already counted
++	std::set<Uint32> wrRepKilled; // shopkeepers whose death was already counted
++	int wrRepLastFloor = -1000;
+ 
+ 	void wrRepSet(int player, int r)
+ 	{
+@@ -3657,7 +3670,10 @@ void WR::repOnShopkeeperHit(Entity* shopkeeper, Stat* st, Entity* attacker, bool
+ 	const int p = who->skill[2];
+ 	if ( killed )
+ 	{
+-		repEvent(p, -25, "you killed a merchant");
++		if ( wrRepKilled.insert(shopkeeper->getUID()).second )
++		{
++			repEvent(p, -25, "you killed a merchant");
++		}
+ 	}
+ 	else if ( wrRepHits.insert({ p, shopkeeper->getUID() }).second )
+ 	{
+@@ -3694,13 +3710,13 @@ void WR::repNewFloor()
+ 	{
+ 		return;
+ 	}
+-	static int lastFloor = -1000;
+-	if ( currentlevel == lastFloor )
++	if ( currentlevel == wrRepLastFloor )
+ 	{
+ 		return;
+ 	}
+-	lastFloor = currentlevel;
++	wrRepLastFloor = currentlevel;
+ 	wrRepHits.clear();
++	wrRepKilled.clear();
+ 	for ( int i = 0; i < MAXPLAYERS; ++i )
+ 	{
+ 		const int r = renown(i);
+@@ -3717,8 +3733,22 @@ void WR::repTick()
+ 	{
+ 		return;
+ 	}
+-	// villagers take up arms against an infamous party (once per level build)
+-	if ( wrRepTurnedGeneration != wrLevelGeneration && ticks % TICKS_PER_SECOND == 0 )
++	// clients joining or a new level: send everyone's renown at once
++	static Uint32 seenGeneration = 0;
++	static int seenClients = 0;
++	int clientsNow = 0;
++	for ( int i = 1; i < MAXPLAYERS; ++i )
++	{
++		clientsNow |= client_disconnected[i] ? 0 : (1 << i);
++	}
++	if ( seenGeneration != wrLevelGeneration || clientsNow != seenClients )
++	{
++		seenGeneration = wrLevelGeneration;
++		seenClients = clientsNow;
++		wrRepDirty = (1 << MAXPLAYERS) - 1;
++	}
++	// villagers take up arms against an infamous party (checked every second, so late arrivals turn too)
++	if ( ticks % TICKS_PER_SECOND == 0 )
+ 	{
+ 		int worst = 0;
+ 		for ( int i = 0; i < MAXPLAYERS; ++i )
+@@ -3740,7 +3770,7 @@ void WR::repTick()
+ 					++turned;
+ 				}
+ 			}
+-			if ( turned )
++			if ( turned && wrRepTurnedGeneration != wrLevelGeneration )
+ 			{
+ 				wrRepTurnedGeneration = wrLevelGeneration;
+ 				for ( int i = 0; i < MAXPLAYERS; ++i )
+@@ -3784,3 +3814,12 @@ static ConsoleCommand ccmd_wrRenown("/wr_renown", "show your renown", [](int arg
+ 	messagePlayer(clientnum, MESSAGE_MISC, "Renown %d: folk see you as %s (prices x%.2f).", r, WR::renownTier(r),
+ 		(double)WR::renownPriceFactor(clientnum));
+ });
++
++void WR::repNewGame()
++{
++	wrRepHits.clear();
++	wrRepKilled.clear();
++	wrRepLastFloor = -1000;
++	wrRepTurnedGeneration = 0;
++}
++
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 15425ed0..8ca70aee 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -151,6 +151,8 @@ namespace WR
+ 	void repOnKill(Entity* killer, Entity* victim, Stat* victimStats);
+ 	void repNewFloor();
+ 	void repTick();
++	void repNewGame();
++	bool restBusy();
+ 	std::string restsToString(); // per-floor rest counts, saved with the game (scores.cpp)
+ 	void restsFromString(const std::string& s);
+ 	// Town services beside a village elder or in a town: smith, priest, sage (service shopkeepers) and an innkeeper.
+-- 
+2.55.0
+
