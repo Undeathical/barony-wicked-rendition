@@ -7,7 +7,7 @@ Owned by Cloud. Everything here and `.github/workflows/windows.yml` is separate 
 `.github/workflows/windows.yml` runs on `windows-latest` for pushes to `ccr-ff2bca83-906385` that touch the
 workflow, `dev/windows/**` or `engine/**`, and on manual dispatch (Actions tab, "windows", Run workflow). It:
 
-1. clones TurningWheel/Barony (CRLF left untouched) and checks out `be0e3aa2` (v5.0.2); the base for WR 0.3.0;
+1. clones TurningWheel/Barony (CRLF left untouched) and checks out `be0e3aa2` (v5.0.2); the base for WR 0.3.1 (the same Barony commit as 0.3.0);
 2. applies `engine/wicked-rendition.patch` with `git am --keep-cr`, then any `dev/windows/patches/*.patch` in order (none at present)
    (`--ignore-whitespace`, because Windows checkouts may turn the patch files' LF into CRLF);
 3. installs sdl2, sdl2-image, sdl2-net, sdl2-ttf, libpng, zlib, physfs, rapidjson, dirent and glew with vcpkg
@@ -78,6 +78,33 @@ uses the port adds are inside the Steam Workshop code (`STEAMWORKS`, off here). 
 - Run the installer and converter on real Windows with real Barony/WR files (see "Installer" below, "Not tested").
 - Sound: FMOD Engine could be added later as a repository secret (download in the workflow, never committed).
 - Ask Deck to make `package.sh` keep `.github/` and `dev/windows/`.
+
+
+# Release builds for a tag
+
+Deck owns releases. The installer can be built from a release tag and kept as a workflow artifact (it is NOT
+uploaded to the GitHub release). `engine/`, `tools/` and `patches/` come from the tag; the workflow file and
+`dev/windows/` (installer scripts, MSVC patches) come from where the workflow runs. `VERSION` is not read by the
+installer or the workflow, so nothing else needs to follow the tag.
+
+Result: artifact `barony-wr-<tag>-windows-installer` containing `BaronyWR-<tag>-windows.zip` (a folder
+`BaronyWR-<tag>-windows/` with the package described below). Without a tag, nothing changes: artifact
+`barony-wr-windows-installer` (the unpacked folder), built from the branch.
+
+Two triggers:
+
+1. **Tag push**: `git push origin v0.3.1` runs the workflow with `TAG=v0.3.1`. The workflow file must exist at the
+   tagged commit, so this only works once `.github/workflows/windows.yml` is on `main` (PR #1 merged) and the tag
+   is made after that. Until then a pushed tag does not start anything.
+2. **Manual dispatch with a tag** (works from the branch today): Actions tab, "windows", Run workflow, pick the
+   branch `ccr-ff2bca83-906385`, fill in `tag`; or
+   `gh workflow run windows.yml --ref ccr-ff2bca83-906385 -f tag=v0.3.1` (or the REST endpoint
+   `POST repos/<owner>/<repo>/actions/workflows/windows.yml/dispatches` with `inputs[tag]`). The tag must already
+   exist on GitHub. Download with `gh run download <run-id> -n barony-wr-v0.3.1-windows-installer`.
+
+The three jobs each check out the ref and then replace `engine tools patches` with the tag's versions
+(`git checkout refs/tags/<tag> -- engine tools patches`). MSVC patches in `dev/windows/patches/` are applied on top
+of the tag's engine patch as usual, so a fix there applies to old tags too (it may fail to apply to a much older tag).
 
 
 # Installer (`dev/windows/install.ps1`)

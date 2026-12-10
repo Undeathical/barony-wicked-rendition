@@ -9,9 +9,18 @@ on:
       - engine/**
       - tools/**
       - patches/**
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.3.1): build engine/, tools/ and patches/ from it and name the installer artifact after it. Empty = this branch.'
+        required: false
+        default: ''
+        type: string
 
 env:
+  # empty for the normal branch build; the tag name for a tag push or a dispatch with a tag
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
   BASE_COMMIT: be0e3aa2130755d7d70b3ea5d128c2636d718b13
   VCPKG_DEFAULT_TRIPLET: x64-windows
   VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-archives,readwrite
@@ -21,6 +30,18 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Take engine, tools and patches from the tag
+        if: env.TAG != ''
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9A-Za-z._-]+$') { throw "bad tag name: $env:TAG" }
+          git fetch --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
+          if ($LASTEXITCODE) { throw "cannot fetch tag $env:TAG" }
+          Remove-Item -Recurse -Force engine, tools, patches -ErrorAction SilentlyContinue
+          git checkout "refs/tags/$($env:TAG)" -- engine tools patches
+          if ($LASTEXITCODE) { throw "checkout from tag failed" }
+          Write-Host "engine/tools/patches from $env:TAG ($(git rev-parse --short "refs/tags/$($env:TAG)"))"
 
       - name: Clone Barony and apply patches
         shell: pwsh
@@ -109,6 +130,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Take engine, tools and patches from the tag
+        if: env.TAG != ''
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9A-Za-z._-]+$') { throw "bad tag name: $env:TAG" }
+          git fetch --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
+          if ($LASTEXITCODE) { throw "cannot fetch tag $env:TAG" }
+          Remove-Item -Recurse -Force engine, tools, patches -ErrorAction SilentlyContinue
+          git checkout "refs/tags/$($env:TAG)" -- engine tools patches
+          if ($LASTEXITCODE) { throw "checkout from tag failed" }
+          Write-Host "engine/tools/patches from $env:TAG ($(git rev-parse --short "refs/tags/$($env:TAG)"))"
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -145,6 +178,18 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Take engine, tools and patches from the tag
+        if: env.TAG != ''
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9A-Za-z._-]+$') { throw "bad tag name: $env:TAG" }
+          git fetch --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
+          if ($LASTEXITCODE) { throw "cannot fetch tag $env:TAG" }
+          Remove-Item -Recurse -Force engine, tools, patches -ErrorAction SilentlyContinue
+          git checkout "refs/tags/$($env:TAG)" -- engine tools patches
+          if ($LASTEXITCODE) { throw "checkout from tag failed" }
+          Write-Host "engine/tools/patches from $env:TAG ($(git rev-parse --short "refs/tags/$($env:TAG)"))"
 
       - uses: actions/download-artifact@v4
         with:
@@ -217,7 +262,24 @@ jobs:
           Select-String -Path tools\*.py -Pattern $pat | ForEach-Object { "$($_.Filename):$($_.LineNumber): $($_.Line.Trim())" } | Out-File $env:GITHUB_STEP_SUMMARY -Append
           "``````" | Out-File $env:GITHUB_STEP_SUMMARY -Append
 
+      - name: Zip the package for a tag build
+        if: env.TAG != ''
+        shell: pwsh
+        run: |
+          $d = "BaronyWR-$($env:TAG)-windows"
+          Rename-Item pkg $d
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive -Path $d -DestinationPath "release/$d.zip" -CompressionLevel Optimal
+          Get-ChildItem release | Format-Table Name, Length
+
       - uses: actions/upload-artifact@v4
+        if: env.TAG == ''
         with:
           name: barony-wr-windows-installer
           path: pkg/
+
+      - uses: actions/upload-artifact@v4
+        if: env.TAG != ''
+        with:
+          name: barony-wr-${{ env.TAG }}-windows-installer
+          path: release/BaronyWR-${{ env.TAG }}-windows.zip
