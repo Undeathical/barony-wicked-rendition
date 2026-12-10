@@ -1,0 +1,103 @@
+From 2cf18a43b85a6587dd9e8c687495955afa22348d Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 07:19:27 -0600
+Subject: Dialogue fixes from Cloud (for 0.4.1): a pending answer is dropped
+ when you talk to any other villager (innkeeper too); flag adds clamped; file
+ read checked, oversize/short reads logged; iterative JSON parse
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 34 +++++++++++++++++++++++++++++-----
+ src/wicked.hpp |  1 +
+ 2 files changed, 30 insertions(+), 5 deletions(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 0b30c3f2..80f352a4 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -3048,11 +3048,22 @@ namespace
+ 			return;
+ 		}
+ 		const PHYSFS_sint64 len = PHYSFS_fileLength(f);
+-		std::string text(len > 0 && len < (1 << 22) ? (size_t)len : 0, '\0');
+-		if ( !text.empty() ) { PHYSFS_readBytes(f, &text[0], text.size()); }
++		if ( len <= 0 || len >= (1 << 22) )
++		{
++			PHYSFS_close(f);
++			printlog("[WR] dialogue: data/wr_dialogue.json is empty or over 4 MB; ignored");
++			return;
++		}
++		std::string text((size_t)len, '\0');
++		const PHYSFS_sint64 got = PHYSFS_readBytes(f, &text[0], text.size());
+ 		PHYSFS_close(f);
++		if ( got != len )
++		{
++			printlog("[WR] dialogue: couldn't read data/wr_dialogue.json");
++			return;
++		}
+ 		rapidjson::Document d;
+-		d.Parse(text.c_str());
++		d.Parse<rapidjson::kParseIterativeFlag>(text.c_str());
+ 		if ( d.HasParseError() || !d.IsObject() || !d.HasMember("npcs") || !d["npcs"].IsObject() )
+ 		{
+ 			printlog("[WR] dialogue: data/wr_dialogue.json didn't parse");
+@@ -3196,7 +3207,7 @@ void WR::flagsFromString(const std::string& s)
+ 		const size_t end = s.find(';', pos);
+ 		const std::string rec = s.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+ 		const size_t eq = rec.find('=');
+-		if ( eq != std::string::npos && eq > 0 && eq < 64 && rec.find_first_of(";") == std::string::npos )
++		if ( eq != std::string::npos && eq > 0 && eq < 64 )
+ 		{
+ 			wrFlags[rec.substr(0, eq)] = std::max(-1000000, std::min(1000000, atoi(rec.c_str() + eq + 1)));
+ 		}
+@@ -3252,6 +3263,14 @@ bool WR::dialogueTalk(int player, Entity* npc, const std::string& role)
+ 	return false;
+ }
+ 
++void WR::dialogueDropOther(int player, Entity* npc)
++{
++	if ( player >= 0 && player < MAXPLAYERS && npc && wrSessions[player].npc && wrSessions[player].npc != npc->getUID() )
++	{
++		wrSessions[player] = WRDSession();
++	}
++}
++
+ void WR::dialogueTick()
+ {
+ 	if ( multiplayer == CLIENT ) { return; }
+@@ -3294,7 +3313,11 @@ void WR::dialogueTick()
+ 			continue;
+ 		}
+ 		for ( auto& kv : ch.set ) { wrFlags[wrFlagKey(p, kv.first)] = kv.second; }
+-		for ( auto& kv : ch.add ) { wrFlags[wrFlagKey(p, kv.first)] += kv.second; }
++		for ( auto& kv : ch.add )
++		{
++			int& v = wrFlags[wrFlagKey(p, kv.first)];
++			v = (int)std::max<long long>(-1000000, std::min<long long>(1000000, (long long)v + kv.second));
++		}
+ 		if ( ch.gold ) { wrGiveGold(p, ch.gold); }
+ 		if ( ch.rep ) { repEvent(p, ch.rep, ch.rep > 0 ? "word of your kindness spreads" : "word of your rudeness spreads"); }
+ 		if ( !ch.give.empty() )
+@@ -3390,6 +3413,7 @@ bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
+ 		return false; // not a villager: Barony's normal recruiting
+ 	}
+ 	villager->lookAtEntity(*players[player]->entity);
++	WR::dialogueDropOther(player, villager); // a pending answer to someone else never fires after this
+ 	if ( role == "innkeeper" )
+ 	{
+ 		static Uint32 offerUid[MAXPLAYERS] = { 0 };
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 12a5fd41..8c7268f8 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -165,6 +165,7 @@ namespace WR
+ 	// Dialogue (data/wr_dialogue.json; host-run; flags saved as wr_flags)
+ 	bool dialogueTalk(int player, Entity* npc, const std::string& role);
+ 	void dialogueTick();
++	void dialogueDropOther(int player, Entity* npc);
+ 	void flagsReset();
+ 	std::string flagsToString();
+ 	void flagsFromString(const std::string& s);
+-- 
+2.55.0
+
