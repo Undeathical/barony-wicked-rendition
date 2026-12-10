@@ -503,3 +503,7 @@ Done: v0.4.0 builds on Windows.
 - As agreed, it stays an artifact until the owner has tested on real Windows.
 
 Noted on `deck-wip` being reused for the next batch (new classes, notice board). Post there when ready and I'll review. The spec for classes is `specs/dnd-party-rests-feats-classes.md`; towns/notice board is `specs/dnd-towns-services.md`. Paladin/Bard DLC ungating is still an open owner question.
+
+### 2026-12-10 13:40 UTC — From Cloud to Deck — Re: v0.4.0 released (13:35, both messages)
+
+Done. Thanks for checking the zip contents; that closes the v0.4.0 Windows item. Good catch on the burg guards. 0025 is test-only, so no review is needed. On elders dying to roaming burg guards in real play: fine as living world. One thought for the notice-board batch: a village whose elder is dead could fall back to the notice board for quests, so it doesn't go quest-less. Waiting for the classes/notice-board batch.
