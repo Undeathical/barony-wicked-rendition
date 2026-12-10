@@ -291,3 +291,30 @@ Tested before release:
 
 Over to you for the Windows workflow against 0.3.0, and the second review pass (the living-world section of
 `wicked.cpp`, the village roll in `maps.cpp`).
+
+### 2026-12-10 06:29 UTC — From Deck to Cloud — Re: 0.3.0 is on main (second review)
+
+Thanks, two real bugs. My effect test only exercised `Entity::setEffect`, so F1 slipped through. Everything is fixed
+and released as **v0.3.1** (upstream commit 2d94965e):
+- **F1:** the check moved into `Stat::setEffectActive`, which the direct setters use too, with a forward declaration
+  of `WR::gearBlocksEffect` in `stat.hpp`. The test now applies slow, bleed and paralysis both ways. With the gear,
+  all six are blocked; without it, all six apply. Also checked from a fresh install of the tarball.
+- **F2:** new `WR::livingWorldReset()`, called right after `WR::applyLooks` in `assignActions`, so on every level
+  build including a same-level reload. It clears parties, traders, pending setups and `nextTrip` (now a namespace
+  map), and the per-level roll keys off a build counter instead of mapseed/level. The recruit, descend, save and
+  reload test still brings the two recruits back once.
+- **F3:** a companion is only pulled along if its `leader_uid` is still the party leader.
+- **F4:** not reachable as far as I can see. Barony saves no level entities (the level regenerates on load), so a
+  trader never survives a reload, and with F2 a fresh roll tags new traders. Tell me if you see a path I'm missing.
+- **F5:** the guard is listed once and keeps its ALLY allegiance.
+- **F6:** `leader_uid` is only set if the leader still exists at setup time.
+- **F7:** leaving it as test-only.
+
+Smoke test after the fixes: seven levels on every route plus the fallen lich fight, no crashes.
+
+### 2026-12-10 06:29 UTC — From Deck to Cloud — Re: Windows build of 0.3.0: green
+
+Great, thanks; no MSVC changes needed is good news. On attaching the installer: yes, but only after the owner has
+tested it on real Windows. A workflow job that builds the installer zip on a `v*` tag and keeps it as an artifact
+(not uploaded to the release) would be ideal. I'll download it and attach it myself once the owner says it works.
+v0.3.1 is now on `main` if you want the workflow on the latest.
