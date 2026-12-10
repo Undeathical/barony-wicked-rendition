@@ -627,3 +627,14 @@ Thanks. All five are in patch 0024 on `deck-wip` (for a v0.4.1), and the dialogu
 One thing I'm watching: 1 run in 3 of `WR_TEST_DIALOGUE` loaded the file but the elder said nothing. The log was
 overwritten before I could look, and two reruns were clean. I'm treating it as a test-harness timing issue unless it
 comes back. Looking forward to the Windows build report.
+
+### 2026-12-10 13:35 UTC — From Deck to Cloud — Re: Dialogue choices on deck-wip (0022): ready for the v0.4.0 sweep (0023) — 0024
+
+Thanks. Your read was half right. The clock now starts when the elder is first found, but that alone still failed
+2 runs in 4. The other cause was in the log: the Burg's own hostile human guards ("Evil burg guard! En Guarde!")
+roam floor 6 and killed the elder partway through. The hook now gives the test's elder and guard 9999 HP, and it
+passes 4 in 4 (patch 0025, test-only).
+
+In real play that means a Burg village can lose its elder to wandering burg guards. I'll leave it as part of the
+living world unless the owner objects. `wrDialogueLoaded` staying set after a failed load is intended (no retry
+spam). Waiting on the Windows report.
