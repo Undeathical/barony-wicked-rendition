@@ -1,0 +1,257 @@
+From 519dd2e2cab4fdd8fabc868f2490de45ae25ca4f Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:33:02 -0600
+Subject: Model range cache fixed per Cloud's review: works on the real
+ mod-load path (loadMods turns useModelCache off); format version and struct
+ sizes in the key; only faces/numfaces swapped in; temp file + rename, end
+ marker, checked stdio writes (disk full: no cache, no hang); a hit refreshes
+ the file time; prune after writing with error_code overloads. Challenge-run
+ Conjurer open to any race. WR_TEST_LOADMOD (Prince of Nightmares: 80.9 s ->
+ 6.8 s)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/files.cpp       | 123 ++++++++++++++++++++++++++------------------
+ src/ui/MainMenu.cpp |   4 +-
+ src/wicked.cpp      |  14 +++++
+ 3 files changed, 90 insertions(+), 51 deletions(-)
+
+diff --git a/src/files.cpp b/src/files.cpp
+index 638fa2db..e76db12b 100644
+--- a/src/files.cpp
++++ b/src/files.cpp
+@@ -4132,15 +4132,23 @@ static ConsoleCommand ccmd_writeModelCache("/write_model_cache", "",
+ #endif
+ 
+ // Wicked Rendition: loading a mod (e.g. a campaign like Prince of Nightmares) rebuilds a range of models with no
+-// cache, which takes a minute or more on a Steam Deck with the screen frozen. Cache those rebuilds too, keyed by a hash
+-// of the voxel data in the range, so the same mod set loads in seconds the next time and a change can't go stale.
++// cache (Mods::loadMods turns useModelCache off), which takes a minute or more on a Steam Deck with the screen frozen.
++// Cache those rebuilds, keyed by a hash of the voxel data in the range plus a format version, so the same mod set loads
++// in seconds the next time and a change to either can't go stale. Plain stdio with checked writes, written to a temp
++// file and renamed, with an end marker; the newest two range files are kept (a hit refreshes the file's time).
++static const Uint32 WR_MODEL_RANGE_FORMAT = 1; // bump when generatePolyModels' output changes
++static const char WR_MODEL_RANGE_END[8] = { 'W', 'R', 'E', 'N', 'D', '0', '0', '1' };
++static const Uint32 WR_MODEL_RANGE_MAX_FACES = (1 << 17);
++
+ static Uint64 wrModelRangeKey(int start, int end)
+ {
+-	Uint64 h = 1469598103934665603ull ^ ((Uint64)start << 32) ^ (Uint64)end;
++	Uint64 h = 1469598103934665603ull;
+ 	auto mix = [&h](const void* p, size_t n) {
+ 		const Uint8* b = (const Uint8*)p;
+ 		for ( size_t i = 0; i < n; ++i ) { h = (h ^ b[i]) * 1099511628211ull; }
+ 	};
++	const Uint32 meta[5] = { WR_MODEL_RANGE_FORMAT, (Uint32)sizeof(polytriangle_t), (Uint32)sizeof(real_t), (Uint32)start, (Uint32)end };
++	mix(meta, sizeof(meta));
+ 	for ( int c = start; c < end; ++c )
+ 	{
+ 		voxel_t* m = models[c];
+@@ -4155,76 +4163,98 @@ static Uint64 wrModelRangeKey(int start, int end)
+ 	return h;
+ }
+ 
+-static std::string wrModelRangeCachePath(Uint64 key)
++static std::filesystem::path wrModelRangeCachePath(Uint64 key)
+ {
+ 	char name[64];
+-	snprintf(name, sizeof(name), "/models_range_%016llx.cache", (unsigned long long)key);
+-	return std::string(outputdir) + name;
++	snprintf(name, sizeof(name), "models_range_%016llx.cache", (unsigned long long)key);
++	return std::filesystem::u8path(outputdir) / name;
+ }
+ 
+ static bool wrLoadModelRange(int start, int end, Uint64 key)
+ {
+-	File* f = openDataFile(wrModelRangeCachePath(key).c_str(), "rb");
++	const std::filesystem::path path = wrModelRangeCachePath(key);
++	FILE* f = fopen(path.string().c_str(), "rb");
+ 	if ( !f ) { return false; }
+ 	Uint64 fileKey = 0; Sint32 fs = 0, fe = 0;
+-	bool ok = f->read(&fileKey, sizeof(fileKey), 1) == 1 && f->read(&fs, sizeof(fs), 1) == 1 && f->read(&fe, sizeof(fe), 1) == 1
++	bool ok = fread(&fileKey, sizeof(fileKey), 1, f) == 1 && fread(&fs, sizeof(fs), 1, f) == 1 && fread(&fe, sizeof(fe), 1, f) == 1
+ 		&& fileKey == key && fs == start && fe == end;
+-	std::vector<polymodel_t> loaded(end - start);
++	std::vector<std::pair<Uint32, polytriangle_t*>> loaded;
++	loaded.reserve(end - start);
+ 	for ( int c = start; ok && c < end; ++c )
+ 	{
+-		polymodel_t& cur = loaded[c - start];
+-		cur.faces = nullptr;
+-		ok = f->read(&cur.numfaces, sizeof(cur.numfaces), 1) == 1 && cur.numfaces <= (1 << 17);
+-		if ( ok && cur.numfaces )
++		Uint32 n = 0;
++		polytriangle_t* faces = nullptr;
++		ok = fread(&n, sizeof(n), 1, f) == 1 && n <= WR_MODEL_RANGE_MAX_FACES;
++		if ( ok && n )
+ 		{
+-			cur.faces = (polytriangle_t*)calloc(sizeof(polytriangle_t), cur.numfaces);
+-			ok = cur.faces && f->read(cur.faces, sizeof(polytriangle_t), cur.numfaces) == cur.numfaces;
++			faces = (polytriangle_t*)calloc(sizeof(polytriangle_t), n);
++			ok = faces && fread(faces, sizeof(polytriangle_t), n, f) == n;
+ 		}
++		loaded.push_back({ n, faces });
+ 	}
+-	FileIO::close(f);
++	char endMark[sizeof(WR_MODEL_RANGE_END)] = { 0 };
++	ok = ok && fread(endMark, 1, sizeof(endMark), f) == sizeof(endMark) && !memcmp(endMark, WR_MODEL_RANGE_END, sizeof(endMark));
++	fclose(f);
+ 	if ( !ok )
+ 	{
+-		for ( auto& m : loaded ) { free(m.faces); }
++		for ( auto& m : loaded ) { free(m.second); }
+ 		printlog("[MODEL CACHE]: WR range cache unreadable; rebuilding");
+ 		return false;
+ 	}
+ 	for ( int c = start; c < end; ++c )
+ 	{
+-		free(polymodels[c].faces);
+-		polymodels[c] = loaded[c - start];
++		free(polymodels[c].faces); // only the faces change: the rest (vao, buffers) is the caller's to rebuild
++		polymodels[c].numfaces = loaded[c - start].first;
++		polymodels[c].faces = loaded[c - start].second;
+ 	}
++	std::error_code ec;
++	std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now(), ec); // keep it among the newest
+ 	printlog("[MODEL CACHE]: loaded models %d-%d from the WR range cache", start, end);
+ 	return true;
+ }
+ 
+ static void wrSaveModelRange(int start, int end, Uint64 key)
+ {
+-	// keep the newest two range caches (a mod set and the base set it unloads back to); each is up to ~250 MB
+-	try
++	for ( int c = start; c < end; ++c )
+ 	{
+-		std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> old;
+-		for ( auto& e : std::filesystem::directory_iterator(std::filesystem::u8path(outputdir)) )
+-		{
+-			const std::string n = e.path().filename().u8string();
+-			if ( n.rfind("models_range_", 0) == 0 && n.size() > 6 && n.compare(n.size() - 6, 6, ".cache") == 0 )
+-			{
+-				old.push_back({ e.last_write_time(), e.path() });
+-			}
+-		}
+-		std::sort(old.begin(), old.end(), [](auto& a, auto& b) { return a.first > b.first; });
+-		for ( size_t i = 1; i < old.size(); ++i ) { std::filesystem::remove(old[i].second); } // + the one written now = 2
++		if ( polymodels[c].numfaces > WR_MODEL_RANGE_MAX_FACES ) { return; } // couldn't be loaded back: don't cache
+ 	}
+-	catch ( ... ) {}
+-	File* f = openDataFile(wrModelRangeCachePath(key).c_str(), "wb");
++	const std::filesystem::path path = wrModelRangeCachePath(key);
++	std::filesystem::path tmp = path; tmp += ".tmp";
++	FILE* f = fopen(tmp.string().c_str(), "wb");
+ 	if ( !f ) { return; }
+ 	Sint32 s32 = start, e32 = end;
+-	f->write(&key, sizeof(key), 1); f->write(&s32, sizeof(s32), 1); f->write(&e32, sizeof(e32), 1);
+-	for ( int c = start; c < end; ++c )
++	bool ok = fwrite(&key, sizeof(key), 1, f) == 1 && fwrite(&s32, sizeof(s32), 1, f) == 1 && fwrite(&e32, sizeof(e32), 1, f) == 1;
++	for ( int c = start; ok && c < end; ++c )
+ 	{
+-		f->write(&polymodels[c].numfaces, sizeof(polymodels[c].numfaces), 1);
+-		f->write(polymodels[c].faces, sizeof(polytriangle_t), polymodels[c].numfaces);
++		const Uint32 n = polymodels[c].numfaces;
++		ok = fwrite(&n, sizeof(n), 1, f) == 1 && (n == 0 || fwrite(polymodels[c].faces, sizeof(polytriangle_t), n, f) == n);
+ 	}
+-	FileIO::close(f);
++	ok = ok && fwrite(WR_MODEL_RANGE_END, 1, sizeof(WR_MODEL_RANGE_END), f) == sizeof(WR_MODEL_RANGE_END);
++	ok = (fclose(f) == 0) && ok;
++	std::error_code ec;
++	if ( !ok )
++	{
++		std::filesystem::remove(tmp, ec); // disk full or similar: no cache, no half file
++		printlog("[MODEL CACHE]: couldn't write the WR range cache (disk full?)");
++		return;
++	}
++	std::filesystem::rename(tmp, path, ec);
++	if ( ec ) { std::filesystem::remove(tmp, ec); return; }
++	// keep the newest two range caches (a mod set and the base set it unloads back to); each can be ~250 MB
++	std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> all;
++	for ( std::filesystem::directory_iterator it(std::filesystem::u8path(outputdir), ec), endIt; !ec && it != endIt; it.increment(ec) )
++	{
++		const std::string n = it->path().filename().string();
++		if ( n.rfind("models_range_", 0) == 0 && n.size() > 6 && n.compare(n.size() - 6, 6, ".cache") == 0 )
++		{
++			std::error_code ec2;
++			const auto t = std::filesystem::last_write_time(it->path(), ec2);
++			if ( !ec2 ) { all.push_back({ t, it->path() }); }
++		}
++	}
++	std::sort(all.begin(), all.end(), [](auto& x, auto& y) { return x.first > y.first; });
++	for ( size_t i = 2; i < all.size(); ++i ) { std::error_code ec3; std::filesystem::remove(all[i].second, ec3); }
+ }
+ 
+ void generatePolyModels(int start, int end, bool forceCacheRebuild)
+@@ -4232,7 +4262,7 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
+ 	const bool generateAll = start == 0 && end == nummodels;
+     constexpr auto LARGEST_POLYMODEL_FACES_ALLOWED = (1<<17); // 131072
+ 	Uint64 wrRangeKey = 0;
+-	if ( forceCacheRebuild && useModelCache && polymodels && start >= 0 && end <= nummodels && start < end )
++	if ( forceCacheRebuild && polymodels && start >= 0 && end <= nummodels && start < end ) // (loadMods turns useModelCache off)
+ 	{
+ 		wrRangeKey = wrModelRangeKey(start, end);
+ 		if ( wrLoadModelRange(start, end, wrRangeKey) )
+@@ -5273,15 +5303,10 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
+ 		list_FreeAll(&quads);
+ 	}
+ #ifndef NINTENDO
+-    if (useModelCache) {
+-		if ( wrRangeKey )
+-		{
+-			wrSaveModelRange(start, end, wrRangeKey); // WR: a mod's rebuild gets its own cache
+-		}
+-		else
+-		{
+-			saveModelCache(); // Wicked Rendition: holidays too, to their own file (see modelCachePath)
+-		}
++    if ( wrRangeKey ) {
++		wrSaveModelRange(start, end, wrRangeKey); // WR: a forced range rebuild (a mod load) gets its own cache
++    } else if (useModelCache) {
++		saveModelCache(); // Wicked Rendition: holidays too, to their own file (see modelCachePath)
+     }
+ #endif
+ 
+diff --git a/src/ui/MainMenu.cpp b/src/ui/MainMenu.cpp
+index bc521dec..a3462a06 100644
+--- a/src/ui/MainMenu.cpp
++++ b/src/ui/MainMenu.cpp
+@@ -13943,9 +13943,9 @@ failed:
+ 		{
+ 			return true;
+ 		}
+-		if ( race != RACE_SKELETON && challengeClass == CLASS_CONJURER )
++		if ( challengeClass == CLASS_CONJURER )
+ 		{
+-			allowPick = isAchievementUnlockedForClassUnlock(RACE_SKELETON);
++			allowPick = true; // Wicked Rendition: the Conjurer is open to every race
+ 		}
+ 		else if ( race != RACE_VAMPIRE && challengeClass == CLASS_ACCURSED )
+ 		{
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 3fd16623..42f63858 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -946,6 +946,20 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_LOADMOD") && getenv("WR_TEST_LOADMOD")[0] && players[0] && players[0]->entity )
++		{
++			// test aid: load the mods saved in the config, as the Mods menu's Load button does, and time it
++			static bool done = false;
++			if ( !done && players[0]->entity->ticks > TICKS_PER_SECOND * 3 )
++			{
++				done = true;
++				Mods::mountedFilepaths = Mods::mountedFilepathsSaved;
++				Mods::mountAllExistingPaths();
++				const Uint32 t0 = SDL_GetTicks();
++				Mods::loadMods();
++				printlog("[WR TEST] loadMods (%d mods) took %u ms", (int)Mods::mountedFilepaths.size(), SDL_GetTicks() - t0);
++			}
++		}
+ 		if ( getenv("WR_TEST_MODELCACHE") && getenv("WR_TEST_MODELCACHE")[0] && players[0] && players[0]->entity )
+ 		{
+ 			// test aid: rebuild a model range twice (as loading a mod does); the second pass must come from the cache
+-- 
+2.55.0
+
