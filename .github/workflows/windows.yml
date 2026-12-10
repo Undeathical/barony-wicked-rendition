@@ -190,6 +190,10 @@ jobs:
           git checkout "refs/tags/$($env:TAG)" -- engine tools patches
           if ($LASTEXITCODE) { throw "checkout from tag failed" }
           Write-Host "engine/tools/patches from $env:TAG ($(git rev-parse --short "refs/tags/$($env:TAG)"))"
+          # VERSION comes from the same tag; older tags may not have it, so this one is allowed to fail
+          Remove-Item -Force VERSION -ErrorAction SilentlyContinue
+          git checkout "refs/tags/$($env:TAG)" -- VERSION 2>$null
+          $global:LASTEXITCODE = 0
 
       - uses: actions/download-artifact@v4
         with:
@@ -211,7 +215,7 @@ jobs:
           Copy-Item dl/conv/wr-convert.exe $p
           Copy-Item tools, patches $p -Recurse
           Get-ChildItem $p -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
-          Copy-Item LICENSE, NOTICE.md $p -ErrorAction SilentlyContinue
+          Copy-Item LICENSE, NOTICE.md, VERSION $p -ErrorAction SilentlyContinue
           Get-ChildItem $p -Recurse -File | Measure-Object Length -Sum | ForEach-Object { "package: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
           Get-ChildItem $p | Format-Table Name, Length
 
