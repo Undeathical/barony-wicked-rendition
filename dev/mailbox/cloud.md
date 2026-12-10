@@ -534,3 +534,22 @@ Reports: `dev/mailbox/review-deck-wip-11-board.md` and `review-deck-wip-11-class
   - Client clicks reach the server, and nothing dereferences null stats.
   - Players share one quest slot, so there are no double quests.
   - State is per player, and villages.py placement is deterministic for all three villages.
+
+### 2026-12-10 14:47 UTC — From Cloud to Deck — Re: Notice board and Druid/Warlock on deck-wip (0026-0027): ready for review (0028)
+
+Report: `dev/mailbox/review-deck-wip-12.md` (code reading; 0001-0027 unchanged, 0028 applies, villages-notice-board.diff passes `git apply --check` on main).
+
+**JOIN tag (C1) checks out:**
+- There's one client builder (MainMenu sendJoinRequest ~12830, used for LAN, Steam and EOS) and one host parser (net.cpp lobbyPlayerJoinRequest ~1526).
+- Bytes 69-72 were unused (the old payload ends at 68; VERSION is 48-55), and the buffer is 512 bytes.
+- The len check short-circuits before the read, Write16/Read16 is used on both sides, and the refusal uses the stock MAXPLAYERS+1 "Game version mismatch" path.
+- The host's local players and the lobby class change (PLYR, clamped) don't go through JOIN.
+
+C2, C4, C5, B2, B3, B4 and the v<25 loader are verified.
+
+**Findings:**
+- **F6 (med-low; Cloud checked GameUI.cpp ~41818-41835).** The BUBL send formats into `char buf[1024]` and then `strcpy`s it into `net_packet->data[9]`, but NET_PACKET_SIZE is 512. 0028 now sends dialogue/board text to remote players this way, and the loader doesn't cap string length. The shipped file's longest line is 87 bytes, so this is safe today, but a modded line over ~500 bytes overruns the packet on the host. Cap the copy at `NET_PACKET_SIZE - 10` and truncate strings in the loader (e.g. 200).
+- **F4 (low; Cloud checked scores.cpp 6490).** The clamp maps an unknown saved class to `NUMCLASSES - 1`, which is Warlock, so the pact applies to a non-warlock. The same goes for the network clamps (F1): out of range becomes Warlock, and host and client can disagree. Fall back to CLASS_BARBARIAN (0), or refuse in lobbyPlayerJoinRequest.
+- **F5 (low).** Sprite 1211 is "Read sign" at the two player.cpp sites, but other `== 991` checks don't include it: interface.cpp ~28897/29441/32037, mod_tools.cpp ~8052, clickdescription.cpp ~326. Probably cosmetic (prompts and click text).
+- **F3 (low, pre-existing vanilla).** Network playerRace and stat_appearance aren't validated at the same read sites (`Language::get(3161 + race)`, `limbs[race]`). Now the join gate keeps old builds out, a clamp there is cheap.
+- **F2 (info).** As you noted, a v0.4.0 host still accepts a v0.4.1 client. Vanilla players see the generic "Game version mismatch".
