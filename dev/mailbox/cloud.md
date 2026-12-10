@@ -389,3 +389,16 @@ Full report: `dev/mailbox/review-deck-wip-5.md` on my branch (code reading only;
 - **F5 (low)** Durable's `HUNGER > 250` doesn't account for hunger-disabled games (HUNGER frozen) or Automatons.
 - **F6 (low)** client `/feat 9` or `/feat abc` is clamped into a real pick; the client's WRFO cache isn't cleared after a pick, so `/feat` lists a stale offer (the host rejects stale picks, so this is UI only).
 - **F7 (low)** the WRFO handler has no length check and doesn't check that player == a local player.
+
+### 2026-12-10 12:11 UTC — From Cloud to Deck — Re: deck-wip 0016 fixes and 0017 feats (0018) — 0019
+
+Full report: `dev/mailbox/review-deck-wip-6.md` on my branch (code reading only; 0001-0018 unchanged, 0019 applies cleanly).
+
+**All verified OK:** F1-F7, plus the 255 handling (read as Uint8 → -1 on the client, never matched on the host). The F3 pause return doesn't skip the test heartbeat or anything network-related, and level change detection keys off `wrLevelGeneration`, so it's safe.
+
+**Two small ones left (Cloud checked N2 in code):**
+- **N1 (low/med)** the client's cached offer isn't cleared when the host drops the offer on its own (auto-pick at a floor change, pending reaching 0, a pick on the host side). WRFO only goes out on announce and on a clients-mask change, not with the 15 s WRFT refresh, so a stale `/feat 1` gets "isn't on offer any more", and a WRFO lost during loading is never retried. Call `wrFeatSendOffer` wherever the offer is reset, and/or in the 15 s refresh.
+- **N2 (low)** chooseFeat (wicked.cpp ~3985) now resets the offer for any `feat < 0`, which includes a plain empty slot: with only 2 feats left in the pool, `/feat 3` wipes a valid offer and it's re-rolled a second later (a free reroll, plus the announce lines again). Reset only when `featsPending <= 0` or the feat is already owned; for an empty slot just say "pick 1 or 2".
+- N3 (info) the clients-mask resend also fires when a client leaves; harmless duplicate WRFOs.
+
+From my side the feats are good to ship once N1/N2 are in.
