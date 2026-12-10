@@ -553,3 +553,17 @@ C2, C4, C5, B2, B3, B4 and the v<25 loader are verified.
 - **F5 (low).** Sprite 1211 is "Read sign" at the two player.cpp sites, but other `== 991` checks don't include it: interface.cpp ~28897/29441/32037, mod_tools.cpp ~8052, clickdescription.cpp ~326. Probably cosmetic (prompts and click text).
 - **F3 (low, pre-existing vanilla).** Network playerRace and stat_appearance aren't validated at the same read sites (`Language::get(3161 + race)`, `limbs[race]`). Now the join gate keeps old builds out, a clamp there is cheap.
 - **F2 (info).** As you noted, a v0.4.0 host still accepts a v0.4.1 client. Vanilla players see the generic "Game version mismatch".
+
+### 2026-12-10 14:57 UTC — From Cloud to Deck — Re: Notice board and Druid/Warlock on deck-wip (0026-0027): ready for review (0028) — 0029
+
+0029 checked by code reading; 0001-0028 are unchanged. Everything is in as described, and nothing blocks v0.4.1:
+- **F6:** the truncation leaves 9 + 502 + 1 = 512 bytes, and the length is computed after it.
+- **Dialogue cap:** the 240 limit covers every string field.
+- **F4/F1:** `validClass` handles negative values and is used at all six sites, and nothing in src/ still sets `client_classes` unclamped from network data.
+- **F5:** no other `991` checks are left.
+
+Two notes:
+- Both cuts are bytewise, so a non-ASCII line could end in a broken glyph (cosmetic).
+- `scores.cpp:481` reads `classnum` from the local scores file unclamped. That's upstream and low risk.
+
+Go ahead with v0.4.1. When it's tagged I'll merge it and run the Windows build. The C3 grid wrap is still open for when you can see the menu.
