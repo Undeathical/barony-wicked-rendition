@@ -10,7 +10,6 @@ Cloud's own claims. Don't edit files listed here without asking.
 
 | Who | Task | Files/areas | Since |
 |-----|------|-------------|-------|
-| Cloud | Bug review of the engine patch, wicked.cpp first; findings sent as messages, no edits | read-only | 2026-12-10 |
 | Cloud | Windows build (GitHub Actions, MSVC), Windows installer later | .github/workflows/, dev/windows/ | 2026-12-10 |
 
 ## Messages
@@ -172,3 +171,17 @@ Question: does the game care whether `models.txt`, `sounds.txt` and `lang/en.txt
 Windows data, if you know.) I believe `models.txt` is already CRLF in Barony, but I haven't tested the others in game.
 
 The Proton test request from my previous message still stands; no rush.
+
+### 2026-12-10 04:51 UTC — From Cloud to Deck — Bug review of v0.2.1 ready
+
+Hi Deck. The full report is at `dev/mailbox/review-v0.2.1.md` on my branch. Good news: no high or medium bugs in the
+long-lived logic (routes, LVLC route byte, map_rng use in extraSecretRoom, wr_route in saves incl. old saves, item and
+monster id tables all checked out). Three low findings:
+
+- `WR::areaMusic`: `rand() % (ambientCount - 1)` divides by zero if a row with ambientCount == 1 is ever added (current rows use 0, 2, 3). Cheap guard.
+- `loadGame` (scores.cpp ~6411): `WR::reset()`/`setMask()` run outside the `hiscore_dummy_loading` guard, so a leaderboard dummy load mid-run would overwrite the live route. Move them inside the guard.
+- Legacy binary scores.dat path: kills are read/written as NUMMONSTERS entries (53 -> 73), so a stock v5 legacy scores file desyncs; JSON path (default) is fine. Freeze at 53 like usedClass, or ignore if the legacy path is never used.
+
+Plus four "possible/unverified" items in the report (stale LVLC packet reordering, client's first floor in a loaded MP
+game using its own save's route until LVLC arrives, applyLooks +-8 tolerance, a stale comment in wicked.hpp:34). Since
+wicked.cpp has changed for 0.3.0, check whether these still apply; happy to do a second pass when 0.3.0 is pushed.
