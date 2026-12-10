@@ -1,0 +1,31 @@
+--- a/tools/villages.py
++++ b/tools/villages.py
+@@ -27,6 +27,7 @@
+ DOOR_EW, DOOR_NS = 2, 3
+ TORCH_W, TORCH_N, TORCH_E, TORCH_S = 4, 5, 6, 7   # torch on the west/north/east/south wall of its tile
+ FOUNTAIN, HUMAN, SHOPKEEPER, TABLE, CHAIR, BED = 14, 27, 35, 59, 60, 122
++DECORATION, SIGNPOST_MODEL = 127, 1211   # a free-standing signpost (Barony's start.lmp uses it)
+ ALLY_FLAG = 20   # MISC_FLAGS[STAT_FLAG_FORCE_ALLEGIANCE_TO_PLAYER]
+ MONSTER_FORCE_PLAYER_ALLY = 1
+ MAP_FLAG_DISABLETRAPS, MAP_FLAG_DISABLEMONSTERS = 1, 2
+@@ -63,7 +64,10 @@
+             vals = (fields or {}).get(name, [])
+             k = used[name]
+             used[name] += 1
+-            out += struct.pack("<i", vals[k]) if k < len(vals) else bytes(size)
++            if isinstance(vals, str):  # text, packed 4 characters per repeated field (signs)
++                out += vals.encode().ljust(4 * (k + 1), b"\0")[4 * k:4 * k + 4]
++            else:
++                out += struct.pack("<i", vals[k]) if k < len(vals) else bytes(size)
+     out += struct.pack("<ii", x * 16, y * 16)
+     return out
+ 
+@@ -145,6 +149,8 @@
+     ents.append(_entity(TABLE, 3, H - 4, v))
+     ents.append(_entity(CHAIR, 2, H - 4, v, {"dir": [0]}))
+     ents.append(_entity(CHAIR, 4, H - 4, v, {"dir": [4]}))
++    # the notice board (engine: WR::onBoardUse on the "$wr_board" key)
++    ents.append(_entity(DECORATION, cx + 3, cy + 2, v, {"model": [SIGNPOST_MODEL], "s": "$wr_board", "destroy": [-1]}))
+     for (vx, vy) in ((cx - 2, cy), (cx + 2, cy - 1), (W - 4, H - 4), (cx, cy + 2)):
+         ents.append(_entity(HUMAN, vx, vy, v, person=villager))
+ 

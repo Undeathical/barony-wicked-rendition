@@ -1,0 +1,252 @@
+From 8b8b1ba54894e6eb557104942eba66e843a6b63b Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 08:38:47 -0600
+Subject: Fixes from Cloud's review of 0026-0027: WR join tag (WR_NET_PROTOCOL
+ 2) so mismatched builds are refused; class ids clamped from the network and
+ from saves; Warlock's pact for the player only; kit block returns early for
+ remote players; board reads reset per level; 'Read sign' on the signpost;
+ speech bubbles reach remote players; v<25 map decorations never
+ self-destruct; 'The village's reward'
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/charclass.cpp   |  5 ++++-
+ src/files.cpp       |  4 ++++
+ src/game.hpp        |  2 ++
+ src/net.cpp         | 10 ++++++++--
+ src/player.cpp      |  4 ++--
+ src/scores.cpp      |  2 +-
+ src/ui/MainMenu.cpp | 12 +++++++-----
+ src/wicked.cpp      | 18 +++++++++++++-----
+ 8 files changed, 41 insertions(+), 16 deletions(-)
+
+diff --git a/src/charclass.cpp b/src/charclass.cpp
+index f19d3979..ed0055b0 100644
+--- a/src/charclass.cpp
++++ b/src/charclass.cpp
+@@ -5031,7 +5031,10 @@ void initClass(const int player)
+ 	{
+ 		// Wicked Rendition port: the two new classes' kits
+ 		initClassStats(client_classes[player], stats[player]);
+-		if ( isLocalPlayer || multiplayer != CLIENT || intro )
++		if ( !isLocalPlayer && multiplayer == CLIENT && intro == false )
++		{
++			return; // as the other classes: don't touch items on players we don't own
++		}
+ 		{
+ 			struct Kit { ItemType type; Status status; int count; bool equip; int hotbarSlot; };
+ 			const bool druid = client_classes[player] == CLASS_DRUID;
+diff --git a/src/files.cpp b/src/files.cpp
+index ecfbcfbe..c6ccba85 100644
+--- a/src/files.cpp
++++ b/src/files.cpp
+@@ -2877,6 +2877,10 @@ int loadMap(const char* filename2, map_t* destmap, list_t* entlist, list_t* crea
+ 					fp->read(&entity->floorDecorationModel, sizeof(Sint32), 1);
+ 					fp->read(&entity->floorDecorationRotation, sizeof(Sint32), 1);
+ 					fp->read(&entity->floorDecorationHeightOffset, sizeof(Sint32), 1);
++					if ( editorVersion < 25 )
++					{
++						entity->floorDecorationDestroyIfNoWall = -1; // WR: old maps (WR's rooms) have no such field
++					}
+ 					if ( editorVersion >= 25 )
+ 					{
+ 						fp->read(&entity->floorDecorationXOffset, sizeof(Sint32), 1);
+diff --git a/src/game.hpp b/src/game.hpp
+index aa4a66dd..51abc1de 100644
+--- a/src/game.hpp
++++ b/src/game.hpp
+@@ -98,6 +98,8 @@ extern real_t time_diff;
+ extern real_t t, ot, frameval[AVERAGEFRAMES];
+ extern Uint32 cycles, pingtime;
+ extern real_t fps;
++// Wicked Rendition: bump when classes, packets or synced rules change, so mismatched builds refuse to join
++static const Uint16 WR_NET_PROTOCOL = 2; // 1 = v0.4.0 (implicit), 2 = v0.4.1
+ static const int NUMCLASSES = 32; // Wicked Rendition: +4 classes (ids 26-29), + Druid and Warlock (30-31)
+ #define NUMRACES 18
+ #define NUMPLAYABLERACES 14
+diff --git a/src/net.cpp b/src/net.cpp
+index 17ad62e0..fdec4b7c 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -1532,6 +1532,12 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
+ 	{
+ 		result = MAXPLAYERS + 1; // wrong version number
+ 	}
++	else if ( net_packet->len < 73 || memcmp(&net_packet->data[69], "WR", 2) || SDLNet_Read16(&net_packet->data[71]) != WR_NET_PROTOCOL )
++	{
++		// Wicked Rendition: vanilla or a different WR release (other classes, other packets): refuse as a version mismatch
++		printlog("[WR] join refused: the other game is a different Wicked Rendition build (or vanilla Barony)");
++		result = MAXPLAYERS + 1;
++	}
+ 	else
+ 	{
+ 		Uint32 clientms = SDLNet_Read32(&net_packet->data[57]);
+@@ -1612,7 +1618,7 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
+ 		// on success, client gets legit player number
+ 		client_disconnected[c] = false;
+         stringCopy(stats[c]->name, (const char*)net_packet->data + 4, sizeof(Stat::name), 32);
+-		client_classes[c] = (int)SDLNet_Read32(&net_packet->data[36]);
++		client_classes[c] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, (int)SDLNet_Read32(&net_packet->data[36]))); // WR: clamp
+ 		stats[c]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[40]));
+ 		Uint32 raceAndAppearance = (Uint32)SDLNet_Read32(&net_packet->data[44]);
+ 		stats[c]->stat_appearance = (raceAndAppearance & 0xFF00) >> 8;
+@@ -6272,7 +6278,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 		int classnum = net_packet->data[5];
+ 		if ( player >= 0 && player < MAXPLAYERS )
+ 		{
+-			client_classes[player] = classnum;
++			client_classes[player] = std::min<int>(NUMCLASSES - 1, std::max(0, classnum)); // WR: clamp
+ 			bool oldIntro = intro;
+ 			intro = true;
+ 			initClass(player);
+diff --git a/src/player.cpp b/src/player.cpp
+index eb8b5ab4..f0e64c9c 100644
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -3530,7 +3530,7 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
+ 	else if ( parent 
+ 		&& (parent->getMonsterTypeFromSprite() == SHOPKEEPER 
+ 			|| parent->monsterCanTradeWith(player.playernum)
+-			|| (parent->behavior == &actFloorDecoration && parent->sprite == 991 /* sign */)
++			|| (parent->behavior == &actFloorDecoration && (parent->sprite == 991 /* sign */ || parent->sprite == 1211 /* WR: signpost */))
+ 			|| (parent->behavior == &actMonster && (monsterIsFriendlyForTooltip(player.playernum, *parent)))
+ 			|| (parent->monsterAllyGetPlayerLeader()
+ 				&& parent->monsterAllyGetPlayerLeader() == players[player.playernum]->entity)) )
+@@ -4269,7 +4269,7 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
+ 		}
+ 		else if ( parent->behavior == &actFloorDecoration )
+ 		{
+-			if ( parent->sprite == 991 ) // sign
++			if ( parent->sprite == 991 || parent->sprite == 1211 ) // sign (1211: the signpost, WR's notice board)
+ 			{
+ 				interactText = Language::get(4025); // "Read sign" 
+ 			}
+diff --git a/src/scores.cpp b/src/scores.cpp
+index 77b38516..0647cdeb 100644
+--- a/src/scores.cpp
++++ b/src/scores.cpp
+@@ -6487,7 +6487,7 @@ int loadGame(int player, const SaveGameInfo& info) {
+ 	}
+ 
+ 	// load player data
+-	client_classes[statsPlayer] = info.players[player].char_class;
++	client_classes[statsPlayer] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, info.players[player].char_class)); // WR: a save from a newer build
+ 	stats[statsPlayer]->playerRace = info.players[player].race;
+ 	for ( int c = 0; c < NUMMONSTERS; ++c )
+ 	{
+diff --git a/src/ui/MainMenu.cpp b/src/ui/MainMenu.cpp
+index 1b3a9ae7..050b12ea 100644
+--- a/src/ui/MainMenu.cpp
++++ b/src/ui/MainMenu.cpp
+@@ -11797,7 +11797,7 @@ bind_failed:
+ 			}
+ 
+ 	        stringCopy(stats[player]->name, (char*)(&net_packet->data[5]), sizeof(Stat::name), 32);
+-	        client_classes[player] = (int)SDLNet_Read32(&net_packet->data[37]);
++	        client_classes[player] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, (int)SDLNet_Read32(&net_packet->data[37]))); // WR: clamp
+ 	        stats[player]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[41]));
+ 	        Uint32 raceAndAppearance = SDLNet_Read32(&net_packet->data[45]);
+ 	        stats[player]->stat_appearance = (raceAndAppearance & 0xFF00) >> 8;
+@@ -12168,7 +12168,7 @@ bind_failed:
+ 	    {'JOIN', [](){
+ 	        const int player = std::min(net_packet->data[4], (Uint8)(MAXPLAYERS - 1));
+ 		    client_disconnected[player] = false;
+-		    client_classes[player] = net_packet->data[5];
++		    client_classes[player] = std::min<int>(NUMCLASSES - 1, net_packet->data[5]); // WR: clamp
+ 		    stats[player]->sex = static_cast<sex_t>(net_packet->data[6]);
+ 		    stats[player]->stat_appearance = net_packet->data[7];
+ 		    stats[player]->playerRace = net_packet->data[8];
+@@ -12207,7 +12207,7 @@ bind_failed:
+ 					stats[player]->clearStats();
+ 				}
+                 stringCopy(stats[player]->name, (char*)(&net_packet->data[5]), sizeof(Stat::name), 32);
+-                client_classes[player] = (int)SDLNet_Read32(&net_packet->data[37]);
++                client_classes[player] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, (int)SDLNet_Read32(&net_packet->data[37]))); // WR: clamp
+                 stats[player]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[41]));
+                 Uint32 raceAndAppearance = SDLNet_Read32(&net_packet->data[45]);
+                 stats[player]->stat_appearance = (raceAndAppearance & 0xFF00) >> 8;
+@@ -12562,7 +12562,7 @@ bind_failed:
+ 						stats[c]->clearStats();
+ 						client_disconnected[c] = net_packet->data[8 + c * chunk_size + 0]; // connectedness
+ 						playerSlotsLocked[c] = net_packet->data[8 + c * chunk_size + 1]; // locked state
+-						client_classes[c] = net_packet->data[8 + c * chunk_size + 2]; // class
++						client_classes[c] = std::min<int>(NUMCLASSES - 1, net_packet->data[8 + c * chunk_size + 2]); // class (WR: clamped)
+ 						stats[c]->sex = static_cast<sex_t>(net_packet->data[8 + c * chunk_size + 3]); // sex
+ 						stats[c]->stat_appearance = net_packet->data[8 + c * chunk_size + 4]; // appearance
+ 						stats[c]->playerRace = net_packet->data[8 + c * chunk_size + 5]; // player race
+@@ -12844,9 +12844,11 @@ bind_failed:
+ 	    }
+ 	    SDLNet_Write32(loadingsavegame, &net_packet->data[61]); // send unique game key
+ 		SDLNet_Write32(loadinglobbykey, &net_packet->data[65]); // send unique lobby key
++		memcpy(&net_packet->data[69], "WR", 2); // Wicked Rendition: content protocol (classes, packets)
++		SDLNet_Write16(WR_NET_PROTOCOL, &net_packet->data[71]);
+ 	    net_packet->address.host = net_server.host;
+ 	    net_packet->address.port = net_server.port;
+-	    net_packet->len = 69;
++	    net_packet->len = 73;
+ 
+ 	    /*if (!directConnect) {
+ 		    sendPacket(net_sock, -1, net_packet, 0);
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 3449147c..d803ebd8 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -2990,8 +2990,9 @@ namespace
+ 		const bool board = who && !who->getStats();
+ 		messagePlayer(player, MESSAGE_INTERACTION | MESSAGE_WORLD, "%s: \"%s\"",
+ 			board ? "Notice board" : (who && who->getStats() ? who->getStats()->name : ""), text);
+-		if ( players[player] && players[player]->isLocalPlayer() && who )
++		if ( players[player] && (players[player]->isLocalPlayer() || multiplayer == SERVER) && who )
+ 		{
++			// on the host this also reaches remote players (createDialogueTooltip sends BUBL)
+ 			players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(who->getUID(), board
+ 				? Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_SIGNPOST : Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC,
+ 				"%s", text);
+@@ -3076,7 +3077,7 @@ void WR::questOnKill(int player, int type)
+ 			wrSpeciesName(type, true).c_str());
+ 		return;
+ 	}
+-	messagePlayerColor(player, MESSAGE_INTERACTION, gold, "Quest complete: %d %s slain. The elder's reward: %d gold and a potion.",
++	messagePlayerColor(player, MESSAGE_INTERACTION, gold, "Quest complete: %d %s slain. The village's reward: %d gold and a potion.",
+ 		q.need, wrSpeciesName(type, true).c_str(), q.gold);
+ 	wrGiveGold(player, q.gold);
+ 	itemPickup(player, newItem(POTION_HEALING, EXCELLENT, 0, 1, local_rng.rand(), true, nullptr));
+@@ -3324,7 +3325,7 @@ bool WR::dialogueTalk(int player, Entity* npc, const std::string& role)
+ 			ses.py = players[player]->entity->y;
+ 			messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(255, 255, 160), "> %s",
+ 				nd->second.choices[ses.shown].text.c_str());
+-			if ( players[player]->isLocalPlayer() )
++			if ( players[player]->isLocalPlayer() || multiplayer == SERVER )
+ 			{
+ 				players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(players[player]->entity->getUID(),
+ 					Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, "%s", nd->second.choices[ses.shown].text.c_str());
+@@ -3675,10 +3676,11 @@ namespace
+ 	{
+ 		const real_t hpPart = wrRest.longRest ? 1.0 : 0.35;
+ 		// the Warlock's pact: even a short rest refills their mana
+-		const real_t mpPart = (wrRest.longRest || client_classes[i] == CLASS_WARLOCK) ? 1.0 : 0.5;
++		const real_t mpPart = wrRest.longRest ? 1.0 : 0.5;
++		const real_t mpSelf = (wrRest.longRest || client_classes[i] == CLASS_WARLOCK) ? 1.0 : 0.5; // the Warlock's pact
+ 		Entity* p = players[i]->entity;
+ 		const int hp = std::max(1, (int)std::ceil(stats[i]->MAXHP * hpPart * share));
+-		const int mp = std::max(0, (int)std::ceil(stats[i]->MAXMP * mpPart * share));
++		const int mp = std::max(0, (int)std::ceil(stats[i]->MAXMP * mpSelf * share));
+ 		p->modHP(hp);
+ 		p->modMP(mp);
+ 		for ( node_t* n = stats[i]->FOLLOWERS.first; n; n = n->next )
+@@ -4681,6 +4683,12 @@ void WR::onBoardUse(int player, Entity* board)
+ 	}
+ 	static Uint32 readUid[MAXPLAYERS] = { 0 };
+ 	static Uint32 readAt[MAXPLAYERS] = { 0 };
++	static Uint32 readGeneration = 0;
++	if ( readGeneration != wrLevelGeneration )
++	{
++		readGeneration = wrLevelGeneration;
++		for ( int i = 0; i < MAXPLAYERS; ++i ) { readUid[i] = 0; }
++	}
+ 	dialogueDropOther(player, board);
+ 	if ( readUid[player] == board->getUID() && ticks - readAt[player] < TICKS_PER_SECOND * 8 && wrQuests[player].type < 0 )
+ 	{
+-- 
+2.55.0
+
