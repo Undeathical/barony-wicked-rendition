@@ -60,7 +60,7 @@ jobs:
             -DCMAKE_LIBRARY_PATH="$inst\lib;$inst\lib\manual-link" `
             -DFMOD_ENABLED=OFF -DOPENAL_ENABLED=OFF `
             -DSTEAMWORKS_ENABLED=0 -DEOS_ENABLED=0 -DPLAYFAB_ENABLED=0 -DCURL_ENABLED=0 -DOPUS_ENABLED=0 -DTHEORAPLAYER_ENABLED=0 `
-            "-DCMAKE_CXX_FLAGS=/EHsc /MP /w /I$inst\include /I$inst\include\SDL2" `
+            "-DCMAKE_CXX_FLAGS=/std:c++17 /Zc:__cplusplus /bigobj /EHsc /MP /w /I$inst\include /I$inst\include\SDL2" `
             "-DCMAKE_EXE_LINKER_FLAGS=/LIBPATH:$inst\lib glew32.lib" `
             "-DCMAKE_C_FLAGS=/w /I$inst\include /I$inst\include\SDL2"
           if ($LASTEXITCODE) { throw "configure failed" }
