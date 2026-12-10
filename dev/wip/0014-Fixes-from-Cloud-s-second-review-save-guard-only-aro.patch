@@ -1,0 +1,248 @@
+From d520b27106c5efbd2545cf31f1490df9668da0b2 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 04:32:04 -0600
+Subject: Fixes from Cloud's second review: save guard only around setEffect's
+ store; innkeeper charges only if you fall asleep and never replaces a pending
+ bed proposal; rest counts saved with the game (wr_rests) and reset on a new
+ game; direct-path pass says 'saved!'; helpless targets can't be fumbled
+ against; no quest credit for killing allies or villagers; cleric tick uses
+ kitOf
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp | 13 ++++++++----
+ src/scores.cpp |  5 +++++
+ src/wicked.cpp | 56 +++++++++++++++++++++++++++++++++++++++-----------
+ src/wicked.hpp |  2 ++
+ 4 files changed, 60 insertions(+), 16 deletions(-)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index aa1494ff..52e3b55a 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -12074,7 +12074,10 @@ void Entity::attack(int pose, int charge, Entity* target)
+ 					{
+ 						wrD20 = 1 + local_rng.rand() % 20;
+ 					}
+-					if ( wrD20 == 1 && (hit.entity->behavior == &actPlayer || hit.entity->monsterTarget == getUID()) )
++					Stat* wrHs = hit.entity->getStats();
++					const bool wrHelpless = wrHs && (wrHs->getEffectActive(EFF_ASLEEP) || wrHs->getEffectActive(EFF_PARALYZED)
++						|| wrHs->getEffectActive(EFF_STASIS));
++					if ( wrD20 == 1 && !wrHelpless && (hit.entity->behavior == &actPlayer || hit.entity->monsterTarget == getUID()) )
+ 					{
+ 						miss = true; // natural 1: fumble (not against an unaware target: backstabs and sneak attacks land)
+ 					}
+@@ -18673,7 +18676,9 @@ void Entity::awardXP(Entity* src, bool share, bool root)
+ 		// Wicked Rendition port: quest progress. awardXP runs on the killer (this) for the victim (src);
+ 		// a follower's kill counts for its player.
+ 		Entity* credit = behavior == &actPlayer ? this : monsterAllyGetPlayerLeader();
+-		if ( credit && credit->behavior == &actPlayer )
++		const bool victimFriendly = src->monsterAllyGetPlayerLeader() != nullptr
++			|| srcStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY || !srcStats->getAttribute("wr_villager").empty();
++		if ( credit && credit->behavior == &actPlayer && !victimFriendly )
+ 		{
+ 			WR::questOnKill(credit->skill[2], srcStats->type);
+ 		}
+@@ -25158,7 +25163,6 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
+ 	{
+ 		// Wicked Rendition port: D&D-style saving throw for players (success halves, natural 20 avoids)
+ 		const int save = WR::savingThrow(this, myStats, effect);
+-		WR::saveRolledThisCall = true; // setEffect stores the effect through setEffectActive below: don't roll again
+ 		if ( save == 2 )
+ 		{
+ 			return false;
+@@ -25328,10 +25332,11 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
+ 
+ 	if ( effectStrength > 0 )
+ 	{
++		WR::saveRolledThisCall = true; // setEffect already rolled: the store below mustn't roll again
+ 		overrideEffectStrength 
+ 			? myStats->setEffectValueUnsafe(effect, effectStrength) 
+ 			: myStats->setEffectActive(effect, effectStrength);
+-		WR::saveRolledThisCall = false;
++		WR::saveRolledThisCall = false; // (set just above, around the store only)
+ 	}
+ 	else
+ 	{
+diff --git a/src/scores.cpp b/src/scores.cpp
+index ee9dd954..f8eaea2f 100644
+--- a/src/scores.cpp
++++ b/src/scores.cpp
+@@ -5631,6 +5631,7 @@ int SaveGameInfo::populateFromSession(const int playernum)
+ 	info->level_track = secretlevel ? 1 : 0;
+ 	info->additional_data.push_back(std::make_pair(std::string("wr_route"), std::to_string(WR::getMask())));
+ 	info->additional_data.push_back(std::make_pair(std::string("wr_quests"), WR::questsToString()));
++	info->additional_data.push_back(std::make_pair(std::string("wr_rests"), WR::restsToString()));
+ 	info->players_connected.resize(MAXPLAYERS);
+ 	info->players.resize(MAXPLAYERS);
+ 	for ( int c = 0; c < MAXPLAYERS; ++c ) {
+@@ -6432,6 +6433,10 @@ int loadGame(int player, const SaveGameInfo& info) {
+ 			{
+ 				WR::questsFromString(pair.second);
+ 			}
++			else if ( pair.first == "wr_rests" )
++			{
++				WR::restsFromString(pair.second);
++			}
+ 		}
+ 	}
+ 
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 56a83b1f..36427f4f 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -292,8 +292,10 @@ namespace WR
+ 	int templateMonster(int type) { auto m = info(type); return m ? m->base : type; }
+ 
+ 	void questsReset();
++	void restNewGame();
+ 	void reset()
+ 	{
++		restNewGame();
+ 		wormsDetour = false;
+ 		questsReset();
+ 		setMask(startMask);
+@@ -1946,7 +1948,7 @@ namespace
+ 		{
+ 			Entity* c = (Entity*)n->element;
+ 			Stat* cs = c ? c->getStats() : nullptr;
+-			if ( !cs || cs->type != HUMAN || (cs->MISC_FLAGS[WR_STAT_FLAG_KIT] & 0xF) != WR_KIT_CLERIC || cs->HP <= 0
++			if ( !cs || cs->type != HUMAN || WR::kitOf(cs) != WR_KIT_CLERIC || cs->HP <= 0
+ 				|| cs->getEffectActive(EFF_ASLEEP) || cs->MP < 8 )
+ 			{
+ 				continue;
+@@ -2612,6 +2614,8 @@ void WR::logD20(Entity* attacker, Entity* defender, int roll, int dodgeDC, bool
+ 	}
+ }
+ 
++static bool wrDirectSave = false; // savingThrow called from the direct setEffectActive path
++
+ int WR::savingThrow(Entity* entity, Stat* stats, int effect)
+ {
+ 	// which effects allow a save, and against which stat (blindness is left out: blindfolds use it on purpose)
+@@ -2642,7 +2646,7 @@ int WR::savingThrow(Entity* entity, Stat* stats, int effect)
+ 		static const char* const statName[3] = { "CON", "INT", "DEX" };
+ 		messagePlayerColor(entity->skill[2], MESSAGE_COMBAT, makeColorRGB(170, 170, 170),
+ 			"[d20 save: %d %+d %s vs DC %d] %s: %s", roll, mod, statName[stat], dc, what,
+-			result == 2 ? "avoided!" : (result == 1 ? "saved, half as long" : "failed"));
++			result == 2 ? "avoided!" : (result == 1 ? (wrDirectSave ? "saved!" : "saved, half as long") : "failed"));
+ 	}
+ 	return result;
+ }
+@@ -3013,6 +3017,7 @@ namespace
+ 	};
+ 	WRRest wrRest;
+ 	int wrShortRestsUsed = 0, wrLongRestsUsed = 0;
++	Uint32 wrRestFloorKey = 0xFFFFFFFF; // the floor the counts above belong to (saved with the game)
+ 
+ 	bool wrRestFloorAllowed()
+ 	{
+@@ -3147,7 +3152,7 @@ namespace
+ 		(void)p;
+ 	}
+ 
+-	void wrStartRest()
++	bool wrStartRest()
+ 	{
+ 		wrRest.state = REST_RESTING;
+ 		wrRest.start = wrRest.lastSlice = ticks;
+@@ -3176,9 +3181,10 @@ namespace
+ 		{
+ 			wrRest.state = REST_IDLE;
+ 			if ( !wrRest.inn ) { (wrRest.longRest ? wrLongRestsUsed : wrShortRestsUsed)--; } // nobody slept: give it back
+-			return;
++			return false;
+ 		}
+ 		wrRestAll(wrRest.longRest ? "%s: the party settles in for a long rest." : "%s: the party takes a short rest.", "Rest");
++		return true;
+ 	}
+ }
+ 
+@@ -3186,11 +3192,10 @@ void WR::restLevelReset()
+ {
+ 	wrRest = WRRest();
+ 	// the per-floor caps survive rebuilding the same floor (reloading a save): key them to the floor
+-	static Uint32 floorKey = 0xFFFFFFFF;
+ 	const Uint32 key = mapseed ^ (Uint32)(currentlevel * 2 + (secretlevel ? 1 : 0)) * 2654435761u;
+-	if ( key != floorKey )
++	if ( key != wrRestFloorKey )
+ 	{
+-		floorKey = key;
++		wrRestFloorKey = key;
+ 		wrShortRestsUsed = wrLongRestsUsed = 0;
+ 	}
+ }
+@@ -3342,17 +3347,41 @@ void WR::restTick()
+ 
+ bool WR::restStartInn(int player)
+ {
+-	if ( multiplayer == CLIENT || !wrLivingPlayer(player) || wrRest.state == REST_RESTING )
++	if ( multiplayer == CLIENT || !wrLivingPlayer(player) || wrRest.state != REST_IDLE )
+ 	{
+-		return false;
++		return false; // someone is resting or proposing a rest
+ 	}
+ 	wrRest = WRRest();
+ 	wrRest.longRest = true;
+ 	wrRest.inn = true;
+ 	wrRest.mask = 1 << player;
+ 	wrRest.bed = players[player]->entity->getUID();
+-	wrStartRest();
+-	return true;
++	return wrStartRest(); // charged by the innkeeper only if the player actually fell asleep
++}
++
++void WR::restNewGame()
++{
++	wrShortRestsUsed = wrLongRestsUsed = 0;
++	wrRestFloorKey = 0xFFFFFFFF;
++}
++
++std::string WR::restsToString()
++{
++	char buf[64];
++	snprintf(buf, sizeof(buf), "%u,%d,%d", wrRestFloorKey, wrShortRestsUsed, wrLongRestsUsed);
++	return buf;
++}
++
++void WR::restsFromString(const std::string& s)
++{
++	unsigned key = 0;
++	int sh = 0, lo = 0;
++	if ( sscanf(s.c_str(), "%u,%d,%d", &key, &sh, &lo) == 3 )
++	{
++		wrRestFloorKey = key;
++		wrShortRestsUsed = std::max(0, std::min(sh, 2));
++		wrLongRestsUsed = std::max(0, std::min(lo, 1));
++	}
+ }
+ 
+ // ---- town services --------------------------------------------------------------------------------------------
+@@ -3466,7 +3495,10 @@ bool WR::directSaveBlocks(Stat* st, int effect)
+ 		if ( st == ::stats[i] && players[i] && players[i]->entity )
+ 		{
+ 			// the effect's timer is set by the caller afterwards, so a pass can't halve it: a pass avoids it
+-			return savingThrow(players[i]->entity, st, effect) >= 1;
++			wrDirectSave = true;
++			const bool blocked = savingThrow(players[i]->entity, st, effect) >= 1;
++			wrDirectSave = false;
++			return blocked;
+ 		}
+ 	}
+ 	return false;
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 98f682d5..f5ca75af 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -140,6 +140,8 @@ namespace WR
+ 	void restOnBed(int player, Entity* bed);
+ 	// The innkeeper's room: a guaranteed long rest for one player (no safety check, no interruption roll).
+ 	bool restStartInn(int player);
++	std::string restsToString(); // per-floor rest counts, saved with the game (scores.cpp)
++	void restsFromString(const std::string& s);
+ 	// Town services beside a village elder or in a town: smith, priest, sage (service shopkeepers) and an innkeeper.
+ 	void spawnTownServices(Entity* elder);
+ 	void townServicesTick();
+-- 
+2.55.0
+
