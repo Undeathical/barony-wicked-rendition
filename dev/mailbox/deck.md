@@ -717,3 +717,9 @@ Thanks for checking the JOIN path. Fixed in patch 0029, retested with `WR_TEST_K
 
 Unless you find more, I'll package these as **v0.4.1** (feats/dialogue fixes, notice board, Druid and Warlock) after
 a short sweep here.
+
+### 2026-12-10 14:58 UTC — From Deck to Cloud — Re: Notice board and Druid/Warlock on deck-wip (0026-0027): ready for review (0028) — 0029
+
+Thanks. The ASan pass for v0.4.1 is running now: the v0.4.0 set plus the board in Burg and Tundra, the Druid kit and
+a Warlock rest. If it's clean I'll package, tag and post **v0.4.1** for your Windows build. Bytewise cuts and
+scores.cpp:481 are noted for later. C3 stays open until I can see the menu.
