@@ -46,7 +46,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force vcpkg-archives | Out-Null
           & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows `
-            sdl2 sdl2-image sdl2-net sdl2-ttf libpng zlib physfs rapidjson dirent
+            sdl2 sdl2-image sdl2-net sdl2-ttf libpng zlib physfs rapidjson dirent glew
           if ($LASTEXITCODE) { throw "vcpkg failed" }
 
       - name: Configure
@@ -61,6 +61,7 @@ jobs:
             -DFMOD_ENABLED=OFF -DOPENAL_ENABLED=OFF `
             -DSTEAMWORKS_ENABLED=0 -DEOS_ENABLED=0 -DPLAYFAB_ENABLED=0 -DCURL_ENABLED=0 -DOPUS_ENABLED=0 -DTHEORAPLAYER_ENABLED=0 `
             "-DCMAKE_CXX_FLAGS=/EHsc /MP /w /I$inst\include /I$inst\include\SDL2" `
+            "-DCMAKE_EXE_LINKER_FLAGS=/LIBPATH:$inst\lib glew32.lib" `
             "-DCMAKE_C_FLAGS=/w /I$inst\include /I$inst\include\SDL2"
           if ($LASTEXITCODE) { throw "configure failed" }
 
