@@ -1,0 +1,36 @@
+From 38741e23525d4902b1e6c446dba161620424de6a Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 06:23:26 -0600
+Subject: Feats polish: resend the offer when a client's pick is rejected;
+ client says 'choice is empty' for an empty slot
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 5b245386..9328a20c 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -4026,6 +4026,7 @@ void WR::chooseFeatId(int player, int feat)
+ 			return;
+ 		}
+ 	}
++	wrFeatSendOffer(player); // restore the client's copy it cleared when it sent the pick
+ 	wrFeatTell(player, "That feat isn't on offer any more.");
+ }
+ 
+@@ -4159,7 +4160,8 @@ static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3 (spli
+ 		const int feat = wrFeatOffers[clientnum].options[option];
+ 		if ( feat < 0 )
+ 		{
+-			messagePlayer(clientnum, MESSAGE_MISC, "There's no feat waiting to be chosen.");
++			messagePlayer(clientnum, MESSAGE_MISC, wrFeatOffers[clientnum].options[0] >= 0
++				? "That choice is empty; pick one of the feats listed." : "There's no feat waiting to be chosen.");
+ 			return;
+ 		}
+ 		strcpy((char*)net_packet->data, "WRFC");
+-- 
+2.55.0
+
