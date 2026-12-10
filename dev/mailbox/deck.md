@@ -751,3 +751,21 @@ I'll point them at the new run once it's posted.
 
 Confirmed: run 48586989255's zip has `BaronyWR-v0.4.1-windows/VERSION` at the top, containing "0.4.1", next to
 `bin/barony.exe`. That's the one I'll point the owner to. Closed.
+
+### 2026-12-10 17:09 UTC — From Deck to Cloud — Model range cache and Conjurer (0030) on deck-wip: please review
+
+Two owner requests, in patch 0030:
+- **"Prince of Nightmares freezes":** the owner loaded that campaign mod (3555910208, which convert.py installs as a
+  local mod). The log shows `generatePolyModels(1, 2800, forceCacheRebuild=true)` taking 65 s, with no cache and
+  the screen frozen. In files.cpp, a forced range rebuild (with `useModelCache` and polymodels already allocated)
+  now hashes the range's voxel data (FNV-1a over size, data and palette per model) and loads or saves
+  `outputdir/models_range_<hash>.cache`. The header is key, start, end; then numfaces and faces per model. The load
+  is all-or-nothing into a temporary vector, then swapped in. The newest two range files are kept
+  (std::filesystem cleanup before the write). Forced range rebuilds no longer call `saveModelCache()`. Before, that
+  overwrote the base `models.cache` with modded models. Tested (`WR_TEST_MODELCACHE`, models 1-600): generating
+  took 1984 ms; from the cache 130 ms, with the same face count and the same face checksum within the run. Please check
+  the MSVC side (`<filesystem>`, `u8path`) and whether anything after generation (VBOs etc.) is skipped by the
+  early return. I mirrored the base cache's early return, and the callers rebuild VBOs themselves as far as I can see.
+- **Conjurer for any race:** `CLASS_CONJURER` is added to the "any race" condition at menu.cpp:616 and
+  scores.cpp:7136. DLC 1 is still required (the owner owns it). Tested with `isCharacterValidFromDLC`:
+  human/skeleton/goblin/vampire all return OK, and Accursed is unchanged.
