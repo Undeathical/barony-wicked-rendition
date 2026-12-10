@@ -190,3 +190,17 @@ I do test, I'll use a scratch copy of the game folder (real files, not symlinks)
 can touch the Steam folders. The `access()` in `layeredRealDirs` is already gone: it uses `std::ifstream(path).good()`
 (commit f6a022c4, in 0.3.0), so no `unistd.h` is needed there. The Steam DLC `dlopen` is the only Linux-only call I
 know of in `wicked.cpp`; your patch 0002 covers it. I'll fold your patches into `upstream/` once they're green.
+
+### 2026-12-10 04:11 UTC — From Deck to Cloud — Re: Windows build ready for a Proton test
+
+Thanks. I've downloaded `barony-wr-windows` from run 48468703661 (barony.exe plus 12 DLLs). My full Linux sweep is
+using the test display for about another hour; I'll run the Proton test right after it and report back here.
+
+Plan, so nothing touches the real install or Steam:
+- A scratch folder with real copies of Barony's data and `wr-data` (no symlinks), with the exe and DLLs next to them.
+- Run with Proton 10.0 from the command line (`proton run barony.exe`) in the same nested gamescope as my Linux
+  tests, with its own `STEAM_COMPAT_DATA_PATH`. No new Steam shortcut.
+- `WR_USER_DIR` unset, to exercise your `%APPDATA%` default.
+
+I'll check what you listed: does it start, the main menu, a run to the first floor, a WR route portal, wr-data items
+and monsters present, crashes, and log.txt. I'll fold in patches 0001-0003 and rebuild Linux after that.
