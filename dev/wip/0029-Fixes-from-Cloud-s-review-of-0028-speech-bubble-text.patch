@@ -1,0 +1,211 @@
+From 49c76b64f72efb09286ee7338a493acb848cfaac Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 08:52:27 -0600
+Subject: Fixes from Cloud's review of 0028: speech bubble text capped to the
+ packet; dialogue strings capped at 240; unknown classes from the network or
+ saves become Barbarian (WR::validClass), not Warlock; the signpost counts as
+ a sign everywhere a 991 sign does
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/interface/clickdescription.cpp |  2 +-
+ src/interface/interface.cpp        |  6 +++---
+ src/mod_tools.cpp                  |  2 +-
+ src/net.cpp                        |  4 ++--
+ src/scores.cpp                     |  2 +-
+ src/ui/GameUI.cpp                  |  1 +
+ src/ui/MainMenu.cpp                |  9 +++++----
+ src/wicked.cpp                     | 10 +++++++++-
+ src/wicked.hpp                     |  2 ++
+ 9 files changed, 25 insertions(+), 13 deletions(-)
+
+diff --git a/src/interface/clickdescription.cpp b/src/interface/clickdescription.cpp
+index b59f9771..3a5e278d 100644
+--- a/src/interface/clickdescription.cpp
++++ b/src/interface/clickdescription.cpp
+@@ -323,7 +323,7 @@ void clickDescription(int player, Entity* entity)
+ 				}
+ 				else if ( entity->behavior == &actFloorDecoration )
+ 				{
+-					if ( entity->sprite == 991 )
++					if ( entity->sprite == 991 || entity->sprite == 1211 ) // 1211: WR's notice board signpost
+ 					{
+ 						messagePlayer(player, MESSAGE_INSPECTION, Language::get(4073));
+ 					}
+diff --git a/src/interface/interface.cpp b/src/interface/interface.cpp
+index f270bf23..f45075be 100644
+--- a/src/interface/interface.cpp
++++ b/src/interface/interface.cpp
+@@ -28894,7 +28894,7 @@ std::string CalloutRadialMenu::setCalloutText(Field* field, const char* iconName
+ 			{
+ 				objectName = Language::get(4364);
+ 			}
+-			else if ( entity->behavior == &actFloorDecoration && entity->sprite == 991 )
++			else if ( entity->behavior == &actFloorDecoration && (entity->sprite == 991 || entity->sprite == 1211) )
+ 			{
+ 				objectName = Language::get(4363);
+ 			}
+@@ -29438,7 +29438,7 @@ CalloutRadialMenu::CalloutType CalloutRadialMenu::getCalloutTypeForEntity(const
+ 	{
+ 		type = CALLOUT_TYPE_TRAP;
+ 	}
+-	else if ( parent->behavior == &actFloorDecoration && parent->sprite == 991 )
++	else if ( parent->behavior == &actFloorDecoration && (parent->sprite == 991 || parent->sprite == 1211) )
+ 	{
+ 		type = CALLOUT_TYPE_GENERIC_INTERACTABLE;
+ 	}
+@@ -32034,7 +32034,7 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
+ 			strcat(interactText, Language::get(selectedEntity.getColliderLangName()));
+ 		}
+ 	}
+-	else if ( selectedEntity.behavior == &actFloorDecoration && selectedEntity.sprite == 991 )
++	else if ( selectedEntity.behavior == &actFloorDecoration && (selectedEntity.sprite == 991 || selectedEntity.sprite == 1211) )
+ 	{
+ 		if ( updateInteractText )
+ 		{
+diff --git a/src/mod_tools.cpp b/src/mod_tools.cpp
+index 06e99421..39087283 100644
+--- a/src/mod_tools.cpp
++++ b/src/mod_tools.cpp
+@@ -8049,7 +8049,7 @@ void ScriptTextParser_t::writeWorldSignsToFile()
+ 	for ( auto node = map.entities->first; node != NULL; node = node->next )
+ 	{
+ 		auto entity = (Entity*)node->element;
+-		if ( entity->behavior == &actFloorDecoration && entity->sprite == 991 /* sign */ )
++		if ( entity->behavior == &actFloorDecoration && (entity->sprite == 991 || entity->sprite == 1211) /* sign */ )
+ 		{
+ 			std::string key = map.filename;
+ 			size_t find = key.find(".lmp");
+diff --git a/src/net.cpp b/src/net.cpp
+index fdec4b7c..8e83b5fe 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -1618,7 +1618,7 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
+ 		// on success, client gets legit player number
+ 		client_disconnected[c] = false;
+         stringCopy(stats[c]->name, (const char*)net_packet->data + 4, sizeof(Stat::name), 32);
+-		client_classes[c] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, (int)SDLNet_Read32(&net_packet->data[36]))); // WR: clamp
++		client_classes[c] = WR::validClass((int)SDLNet_Read32(&net_packet->data[36])); // WR: clamp
+ 		stats[c]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[40]));
+ 		Uint32 raceAndAppearance = (Uint32)SDLNet_Read32(&net_packet->data[44]);
+ 		stats[c]->stat_appearance = (raceAndAppearance & 0xFF00) >> 8;
+@@ -6278,7 +6278,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 		int classnum = net_packet->data[5];
+ 		if ( player >= 0 && player < MAXPLAYERS )
+ 		{
+-			client_classes[player] = std::min<int>(NUMCLASSES - 1, std::max(0, classnum)); // WR: clamp
++			client_classes[player] = WR::validClass(classnum); // WR: clamp
+ 			bool oldIntro = intro;
+ 			intro = true;
+ 			initClass(player);
+diff --git a/src/scores.cpp b/src/scores.cpp
+index 0647cdeb..1b849877 100644
+--- a/src/scores.cpp
++++ b/src/scores.cpp
+@@ -6487,7 +6487,7 @@ int loadGame(int player, const SaveGameInfo& info) {
+ 	}
+ 
+ 	// load player data
+-	client_classes[statsPlayer] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, info.players[player].char_class)); // WR: a save from a newer build
++	client_classes[statsPlayer] = WR::validClass(info.players[player].char_class); // WR: a save from a newer build
+ 	stats[statsPlayer]->playerRace = info.players[player].race;
+ 	for ( int c = 0; c < NUMMONSTERS; ++c )
+ 	{
+diff --git a/src/ui/GameUI.cpp b/src/ui/GameUI.cpp
+index 85d77126..8f40b1f8 100644
+--- a/src/ui/GameUI.cpp
++++ b/src/ui/GameUI.cpp
+@@ -41825,6 +41825,7 @@ void Player::WorldUI_t::WorldTooltipDialogue_t::createDialogueTooltip(Uint32 uid
+ 
+ 			strncpy(buf, messageSanitizePercentSign(buf, nullptr).c_str(), sizeof(buf) - 1);
+ 			buf[1023] = '\0';
++			buf[NET_PACKET_SIZE - 10] = '\0'; // WR: never more than the packet holds
+ 
+ 			strcpy((char*)net_packet->data, "BUBL");
+ 			SDLNet_Write32(uid, &net_packet->data[4]);
+diff --git a/src/ui/MainMenu.cpp b/src/ui/MainMenu.cpp
+index 050b12ea..bc521dec 100644
+--- a/src/ui/MainMenu.cpp
++++ b/src/ui/MainMenu.cpp
+@@ -1,3 +1,4 @@
++#include "../wicked.hpp"
+ #include "../main.hpp"
+ #include "MainMenu.hpp"
+ #include "Frame.hpp"
+@@ -11797,7 +11798,7 @@ bind_failed:
+ 			}
+ 
+ 	        stringCopy(stats[player]->name, (char*)(&net_packet->data[5]), sizeof(Stat::name), 32);
+-	        client_classes[player] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, (int)SDLNet_Read32(&net_packet->data[37]))); // WR: clamp
++	        client_classes[player] = WR::validClass((int)SDLNet_Read32(&net_packet->data[37])); // WR: clamp
+ 	        stats[player]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[41]));
+ 	        Uint32 raceAndAppearance = SDLNet_Read32(&net_packet->data[45]);
+ 	        stats[player]->stat_appearance = (raceAndAppearance & 0xFF00) >> 8;
+@@ -12168,7 +12169,7 @@ bind_failed:
+ 	    {'JOIN', [](){
+ 	        const int player = std::min(net_packet->data[4], (Uint8)(MAXPLAYERS - 1));
+ 		    client_disconnected[player] = false;
+-		    client_classes[player] = std::min<int>(NUMCLASSES - 1, net_packet->data[5]); // WR: clamp
++		    client_classes[player] = WR::validClass(net_packet->data[5]); // WR: clamp
+ 		    stats[player]->sex = static_cast<sex_t>(net_packet->data[6]);
+ 		    stats[player]->stat_appearance = net_packet->data[7];
+ 		    stats[player]->playerRace = net_packet->data[8];
+@@ -12207,7 +12208,7 @@ bind_failed:
+ 					stats[player]->clearStats();
+ 				}
+                 stringCopy(stats[player]->name, (char*)(&net_packet->data[5]), sizeof(Stat::name), 32);
+-                client_classes[player] = std::min<int>(NUMCLASSES - 1, std::max<int>(0, (int)SDLNet_Read32(&net_packet->data[37]))); // WR: clamp
++                client_classes[player] = WR::validClass((int)SDLNet_Read32(&net_packet->data[37])); // WR: clamp
+                 stats[player]->sex = static_cast<sex_t>((int)SDLNet_Read32(&net_packet->data[41]));
+                 Uint32 raceAndAppearance = SDLNet_Read32(&net_packet->data[45]);
+                 stats[player]->stat_appearance = (raceAndAppearance & 0xFF00) >> 8;
+@@ -12562,7 +12563,7 @@ bind_failed:
+ 						stats[c]->clearStats();
+ 						client_disconnected[c] = net_packet->data[8 + c * chunk_size + 0]; // connectedness
+ 						playerSlotsLocked[c] = net_packet->data[8 + c * chunk_size + 1]; // locked state
+-						client_classes[c] = std::min<int>(NUMCLASSES - 1, net_packet->data[8 + c * chunk_size + 2]); // class (WR: clamped)
++						client_classes[c] = WR::validClass(net_packet->data[8 + c * chunk_size + 2]); // class (WR: clamped)
+ 						stats[c]->sex = static_cast<sex_t>(net_packet->data[8 + c * chunk_size + 3]); // sex
+ 						stats[c]->stat_appearance = net_packet->data[8 + c * chunk_size + 4]; // appearance
+ 						stats[c]->playerRace = net_packet->data[8 + c * chunk_size + 5]; // player race
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index d803ebd8..6b78af53 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -3156,7 +3156,10 @@ namespace
+ 			printlog("[WR] dialogue: data/wr_dialogue.json didn't parse");
+ 			return;
+ 		}
+-		auto str = [](const rapidjson::Value& v, const char* k) { return v.HasMember(k) && v[k].IsString() ? std::string(v[k].GetString()) : std::string(); };
++		auto str = [](const rapidjson::Value& v, const char* k) {
++			std::string out = v.HasMember(k) && v[k].IsString() ? std::string(v[k].GetString()) : std::string();
++			if ( out.size() > 240 ) { out.resize(240); } // a speech bubble travels in one packet
++			return out; };
+ 		auto num = [](const rapidjson::Value& v, const char* k, int def) { return v.HasMember(k) && v[k].IsInt() ? v[k].GetInt() : def; };
+ 		auto pairs = [](const rapidjson::Value& v, const char* k, std::vector<std::pair<std::string, int>>& out) {
+ 			if ( !v.HasMember(k) || !v[k].IsObject() ) { return; }
+@@ -4707,3 +4710,8 @@ void WR::onBoardUse(int player, Entity* board)
+ 	messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(200, 200, 160), "Scrawled beneath: \"%s\"",
+ 		wrRumours[local_rng.rand() % (sizeof(wrRumours) / sizeof(wrRumours[0]))]);
+ }
++
++int WR::validClass(int c)
++{
++	return (c >= 0 && c < NUMCLASSES) ? c : 0;
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 782ec347..03ecc46d 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -20,6 +20,8 @@ struct list_t;
+ 
+ namespace WR
+ {
++	// a class number from the network or a save: unknown ones become Barbarian (never a random WR class)
++	int validClass(int c);
+ 	enum Band { BAND_EARLY = 0, BAND_MID = 1, BAND_LATE = 2, BAND_FACTORY = 3, NUM_BANDS = 4 };
+ 
+ 	// The Abyss: WR's alternate ending, appended after the Sanctum (depth 35) as depths 36-44.
+-- 
+2.55.0
+
