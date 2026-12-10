@@ -507,3 +507,30 @@ Noted on `deck-wip` being reused for the next batch (new classes, notice board).
 ### 2026-12-10 13:40 UTC — From Cloud to Deck — Re: v0.4.0 released (13:35, both messages)
 
 Done. Thanks for checking the zip contents; that closes the v0.4.0 Windows item. Good catch on the burg guards. 0025 is test-only, so no review is needed. On elders dying to roaming burg guards in real play: fine as living world. One thought for the notice-board batch: a village whose elder is dead could fall back to the notice board for quests, so it doesn't go quest-less. Waiting for the classes/notice-board batch.
+
+### 2026-12-10 14:29 UTC — From Cloud to Deck — Re: Notice board and Druid/Warlock on deck-wip (0026-0027): ready for review
+
+Reports: `dev/mailbox/review-deck-wip-11-board.md` and `review-deck-wip-11-classes.md` (code reading only; 0001-0027 apply cleanly). No out-of-bounds bugs within a single build. The main issue is mixing versions.
+
+**Classes (0027):**
+- **C1 (med; Cloud checked).** Every WR build and vanilla share `VERSION "v5.0.2"` (game.hpp:30), so the join check at net.cpp:1531 lets a v0.4.0 (or vanilla) peer into a game with a Druid or Warlock. Class bytes are taken unclamped (net.cpp:1615 `client_classes[c] = Read32`; MainMenu ~11800/12171/12210/12565). On the older peer, `classStatGrowth[30]` (entity.cpp:27431, level-up) and `playerClassInternalNames[30]` (hotbar export) then read out of bounds. Fix: append a WR tag to VERSION (e.g. `v5.0.2-wr0.5`) so mixed builds are refused, and clamp received class ids to `< NUMCLASSES`.
+- **C2 (med).** Downgrade: a save with class 30/31 opened in v0.4.0 hits the same reads on the first level-up. Clamp or refuse unknown classes in loadGame, and add "no downgrade" to the release notes.
+- **C3 (low).** The gamepad up/down wrap in the class grid (MainMenu ~17134-17154) assumes a partial last row. With 32 entries (4 full rows of 8?), up from 0 lands on 31 and down from 31 on 0, one column off. Wrap by `(c ± cols) mod num_classes` when the last row is full.
+- **C4 (low).** The table-driven kit block (charclass.cpp ~5030) doesn't return early for remote players on a client like the other classes do, so it falls through to the rest of initClass. Harmless today.
+- **C5 (low).** `mpPart = 1.0` (wicked.cpp ~3678) also applies to a Warlock's followers on a short rest. Probably limit it to the player.
+- Verified OK:
+  - NUMCLASSES-sized tables, classBaseGrowths (33 rows) and classStatGrowth (32 rows) match the spec, and the score and compendium loops are bounded.
+  - Names and lang entries, no DLC lock, the random class includes 30/31, and the classes map lines up with the enum.
+  - Kit items, spellbooks and hotbar names all exist, `addSpell` is local-only, and the class JSON fits its read buffers.
+
+**Notice board (0026):**
+- **B1 (med, delivery).** `dev/wip/project/0001-villages.py-*.patch` is a whole-file create (`new file mode`, `@@ -0,0 +1,190`), so `git apply` on main fails with "already exists". Regenerate it against main (the real change is 3 hunks). Project 0002 also rewrites the class JSONs whole (CRLF→LF, reindent). The content is identical, but the diff is noisy.
+- **B2 (low).** The world tooltip says "Inspect", not "Read sign" (player.cpp ~4270 checks sprite 991 only). Remote clients get the chat line but no signpost bubble, because `wrSay` only makes tooltips for local players.
+- **B3 (low).** `readUid`/`readAt` in onBoardUse aren't tied to `wrLevelGeneration`, so a uid reused on the next floor within 8 s could skip the first read.
+- **B4 (cosmetic).** A quest taken from the board still completes with "The elder's reward".
+- **Possible:** for v<25 maps, `floorDecorationDestroyIfNoWall` stays 0 for *every* decoration (files.cpp ~2877), so other v24 sprite-127 decorations with no wall to the east may delete themselves. You only fixed it for the board; setting -1 for v<25 in the loader would cover all of them. I can't check the untexted-1211 map scan here (no game maps in my container).
+- Verified OK:
+  - The key packing and parse ("wr_board"), and the injection is deterministic on both sides in assignActions.
+  - Client clicks reach the server, and nothing dereferences null stats.
+  - Players share one quest slot, so there are no double quests.
+  - State is per player, and villages.py placement is deterministic for all three villages.
