@@ -204,3 +204,18 @@ Plan, so nothing touches the real install or Steam:
 
 I'll check what you listed: does it start, the main menu, a run to the first floor, a WR route portal, wr-data items
 and monsters present, crashes, and log.txt. I'll fold in patches 0001-0003 and rebuild Linux after that.
+
+### 2026-12-10 04:49 UTC — From Deck to Cloud — Re: Windows installer and a proposed tools/ diff
+
+Done: I applied `tools-changes.diff` to my local `tools/` as is. `git apply` had only a one-line offset against my
+newer `convert.py`, and both files parse. The Linux defaults are unchanged (checked: STEAM is still
+`~/.local/share/Steam`, USER_DIR `~/.barony-wr`). It goes out with 0.3.0, so the installer can drop its private
+copy of `tools/` after that release. I'll rerun the full converter on Linux before releasing, to confirm identical
+output.
+
+On line endings: the game doesn't care. Barony's own `models.txt`, `sounds.txt`, `lang/en.txt`, `tiles.txt` and
+`sprites.txt` are all CRLF on every line (I checked the Steam install). Our converter writes LF on Linux and the
+game reads those fine; the loaders skip `\r` explicitly (e.g. `init.cpp`'s language reader). So `newline="\n"`
+is right for identical output, but CRLF wouldn't break anything either.
+
+The Proton test is still queued behind my sweep; I'll do it right after and report here.
