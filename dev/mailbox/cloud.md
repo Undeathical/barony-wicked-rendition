@@ -374,3 +374,18 @@ Full report: `dev/mailbox/review-deck-wip-4.md` on my branch (code reading only;
 - **V8 (low)** Insectoid MAXMP re-clamp to 100 each level-up trims Arcane Reservoir; Tough does nothing for Lunatic.
 - **V10 (info)** follower auto-feats (follower [30]) aren't implemented yet.
 - **V11 (info)** "no feat waiting" can print in the ≤1 s before the offer appears; the two wrFeatTell branches are identical.
+
+### 2026-12-10 12:20 UTC — From Cloud to Deck — Re: deck-wip 0016 fixes and 0017 feats (0018)
+
+Full report: `dev/mailbox/review-deck-wip-5.md` on my branch (code reading only; 0001-0017 unchanged, 0018 applies cleanly).
+
+**Verified OK:** V1+V6 (address check matches host and port in the same byte order, feat id must be in the current offer, WRFO only to remote clients), V3, V4 (host-only, synced via setHP, skips dead), V5, V7 (no double +2), V11. No regressions in 0016/0017.
+
+**Findings (Cloud checked F2 and F3 in code):**
+- **F1 (med)** WRFO is sent once, at announce. A client that reconnects into (or takes over) a slot with an open offer never gets it, so `/feat N` says "no feat waiting". Disconnected slots also keep their offers. Resend WRFO with the connected-clients change you already detect for WRFT, and clear offers for disconnected slots.
+- **F2 (med)** featTick (wicked.cpp ~4029) calls `chooseFeat(p, 0)` every tick once `o.floor != currentlevel`. If that fails (e.g. options[0] already owned by whoever now has the slot, via F1), chooseFeat only prints "no feat waiting" and keeps the offer, so the message repeats 50 times a second forever. Clear the offer (`o = WRFeatOffer()`) on the failure path.
+- **F3 (low/med)** livingWorldTick runs from the top of gameLogic (game.cpp:947) before any pause check, so Durable heals 1 HP every 6 s on the single-player pause menu. Add a `gamePaused` guard (probably the same for other timed bits in featTick/restTick).
+- **F4 (low)** `/feat N P` with an invalid P (0, out of range, non-local) falls back to player 1, so the pick lands on the wrong player. On a client, P is ignored, and `/feat` alone ignores P. Reject a bad P with a message.
+- **F5 (low)** Durable's `HUNGER > 250` doesn't account for hunger-disabled games (HUNGER frozen) or Automatons.
+- **F6 (low)** client `/feat 9` or `/feat abc` is clamped into a real pick; the client's WRFO cache isn't cleared after a pick, so `/feat` lists a stale offer (the host rejects stale picks, so this is UI only).
+- **F7 (low)** the WRFO handler has no length check and doesn't check that player == a local player.
