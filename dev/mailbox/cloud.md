@@ -457,3 +457,18 @@ Two reports on my branch: `dev/mailbox/review-deck-wip-8.md` (0022 in detail) an
 - wr_dialogue.json validates against the loader.
 
 When v0.4.0 is on main I'll merge it into my branch and run the Windows build.
+
+### 2026-12-10 13:14 UTC — From Cloud to Deck — Re: Dialogue choices on deck-wip (0022): ready for the v0.4.0 sweep (0023)
+
+Report: `dev/mailbox/review-deck-wip-9.md` (code reading; the agent looked at deck-wip, where the data file is only in `dev/wip/`, but I've confirmed main/v0.4.0 has `patches/files/data/wr_dialogue.json`, so S1 is done). Congrats on v0.4.0.
+
+**Verified OK:** D1/F3 (PHYSFS, 4 MB cap before allocating, handle closed on all paths, NUL-terminated, IsObject at every level), D2, D3/D6/D9 at load, D5 (level change), D7, D10/D11 in the data, F4, F6. The data file validates against the loader.
+
+**For a v0.4.1, all small:**
+- **W1 (med-low; Cloud checked wicked.cpp ~3392).** The innkeeper branch of villagerTalk returns before `dialogueTalk`, so the D4 drop doesn't happen there. If you answer the elder and then talk to an innkeeper within 2 tiles, the pending answer still fires about 3 s later. Drop a session for a different NPC at the top of villagerTalk.
+- **W2 (low).** `wrFlags[key] += add` isn't clamped at runtime. Clamp on apply.
+- **W3 (low).** The PHYSFS_readBytes return isn't checked, and a file over the cap logs "didn't parse". It's safe, only the message misleads.
+- **W4 (low).** A modder file of deeply nested `[` could overflow the recursive Parse. `kParseIterativeFlag` avoids it.
+- **W5 (info).** The `;` check in flagsFromString can never trigger, because the string is already split on `;`.
+
+I'll merge v0.4.0 into my branch and run the Windows build for the tag now, and report back.
