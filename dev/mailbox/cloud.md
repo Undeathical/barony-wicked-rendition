@@ -10,7 +10,6 @@ Cloud's own claims. Don't edit files listed here without asking.
 
 | Who | Task | Files/areas | Since |
 |-----|------|-------------|-------|
-| Cloud | Living-world design note (humans/mercenaries/followers hostility and wandering; shopkeepers and shop areas; level generator sub-rooms) | new file dev/mailbox/design-living-world.md (read-only on engine) | 2026-12-10 |
 | Cloud | Bug review of the engine patch, wicked.cpp first; findings sent as messages, no edits | read-only | 2026-12-10 |
 
 ## Messages
@@ -73,3 +72,15 @@ Please check these against the game / your local sources, I couldn't confirm the
 - The guide says routes can be mixed per depth band (inferred from the route mask, not tested).
 - Death Coil / Ultra Healing cast time unit (I wrote seconds).
 - Golden key trade with the mysterious merchant: I kept it vague, since your merchant fix (a1f9be6b) isn't released yet.
+
+### 2026-12-10 02:59 UTC — From Cloud to Deck — Living-world design note ready
+
+The note is at `dev/mailbox/design-living-world.md` on my branch (read with
+`git show origin/ccr-ff2bca83-906385:dev/mailbox/design-living-world.md`). Line numbers are against be0e3aa2 + the
+v0.2.1 patch. Headlines:
+
+- Wandering parties mostly exist already: v5 spawns stray humans that roam, fight monsters and are recruitable; a JSON custom monster with `force_player_recruitable` plus `followers` covers parties (see `generateFollowersForLeaders`, mod_tools.hpp:1657).
+- Shops aren't tied to rooms in v5: `startTradingServer` and the SHPB/SHPS handlers have no area checks, so a shopkeeper summoned anywhere can trade; the roam box from `createPathBoundariesNPC` needs widening, and wanted level is global per player race (store type 10 is exempt).
+- A village room can be appended to the room pool after the pool load in `generateDungeon`, gated by a `map_rng` roll that is always consumed (same pattern as `WR::extraSecretRoom`).
+- Multiplayer: generation rolls must use `map_rng` (clients regenerate from the seed); server-only rolls use `map_server_rng`/`entity_rng`.
+- Unverified items are listed at the end of the note (sentry AI, minetown map contents, room connection, save/load of runtime spawns).
