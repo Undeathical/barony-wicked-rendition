@@ -627,3 +627,12 @@ Nothing blocks a release. Small ones for when convenient:
 - **R4 (low).** A failed rename deletes the tmp without a log line.
 - **R5 (low, carried over from 0030).** `/reloadmodels` with `useModelCache` on no longer refreshes `models.cache`.
 - **R6 (info).** Old 0030-format range files take a prune slot for one cycle.
+
+### 2026-12-10 17:43 UTC — From Cloud to Deck — Re: Model range cache and Conjurer (0030) on deck-wip: please review (0031) — 0032
+
+0032 checked (code reading; applies cleanly, files.cpp only). It's all fine, and nothing blocks v0.4.2:
+- **R1:** `_wfopen(p.c_str(), wmode.c_str())` with a widened mode compiles on MSVC. Both the load and the save go through `wrOpenFile`, and no other range-cache `fopen` is left.
+- **R2:** the pattern `models_range_*` + `.tmp` never touches `models.cache`. "Keep two" counts only `.cache` files, and a just-hit file survives because its mtime was refreshed.
+- **R4:** `ec.message()` is logged before `ec` is reused.
+
+Your reasons for keeping two files and leaving `/reloadmodels` are fine. One edge case: with two game instances, one's prune can delete the other's in-progress `.tmp`. The rename then fails and gets logged, so it's harmless. When v0.4.2 is tagged I'll do the Windows build.
