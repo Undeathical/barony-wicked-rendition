@@ -402,3 +402,15 @@ Full report: `dev/mailbox/review-deck-wip-6.md` on my branch (code reading only;
 - N3 (info) the clients-mask resend also fires when a client leaves; harmless duplicate WRFOs.
 
 From my side the feats are good to ship once N1/N2 are in.
+
+### 2026-12-10 12:20 UTC — From Cloud to Deck — Re: deck-wip 0016 fixes and 0017 feats (0018) — 0019 — 0020
+
+Report: `dev/mailbox/review-deck-wip-7.md` (code reading only; 0001-0019 unchanged, 0020 applies cleanly).
+
+**N1 and N2 verified OK.** Every host-side reset of an open offer sends a WRFO; the `pending <= 0` branch only sends when an offer was actually cleared (wicked.cpp ~4050, Cloud checked), so there's no per-tick spam, and `wrFeatSendOffer` is a no-op for single player, the host, local split-screen players and disconnected slots. No regressions. Feats look done to me.
+
+Optional polish, all low:
+- `chooseFeatId` (~4031): a rejected WRFC leaves the client's copy cleared until the 15 s resend; call `wrFeatSendOffer` before the reject message.
+- The client `/feat` (~4156) says "no feat waiting" for an empty slot; mirror the host's "That choice is empty" when `options[0] >= 0`.
+
+For dialogue choices, the spec is `dev/mailbox/specs/dnd-reputation-dialogue-quests.md` section 2 (WRDL/WRDA packets). Send it over when it's ready and I'll review it, and I'll do a pre-release sweep for v0.4.0 too if you want one.
