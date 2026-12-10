@@ -1,0 +1,53 @@
+From 274bda4c831767e5b5dc22384a938ebdcdf2dc16 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 07:35:20 -0600
+Subject: WR_TEST_DIALOGUE: start the script when the elder is named, and keep
+ the elder and guard alive (the Burg's hostile guards roam the test floor)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 22 +++++++++++++++-------
+ 1 file changed, 15 insertions(+), 7 deletions(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 80f352a4..a42271ef 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -959,19 +959,27 @@ namespace WR
+ 				if ( cs->getAttribute("wr_villager") == "elder" ) { elder = c; }
+ 				if ( cs->getAttribute("wr_villager") == "guard" ) { guard = c; }
+ 			}
++			static Uint32 elderSeen = 0;
++			if ( !elder ) { elderSeen = 0; }
++			else if ( !elderSeen ) { elderSeen = 1; at = std::max<Uint32>(1, ticks); } // the script starts once the elder is named
++			for ( Entity* keep : { elder, guard } )
++			{
++				// the Burg's own hostile guards roam this floor and can kill the cast mid-test
++				if ( keep && keep->getStats() ) { keep->getStats()->MAXHP = 9999; keep->getStats()->HP = 9999; }
++			}
+ 			auto near = [](Entity* e) { players[0]->entity->x = e->x + 12; players[0]->entity->y = e->y; };
+ 			const Uint32 t = (ticks - at) / TICKS_PER_SECOND;
+ 			static Uint32 lastT = 0;
+ 			if ( t != lastT && elder )
+ 			{
+ 				lastT = t;
+-				if ( t == 8 ) { stats[0]->GOLD = 100; near(elder); villagerTalk(0, elder, elder->getStats()); }
+-				if ( t == 9 || t == 10 ) { near(elder); villagerTalk(0, elder, elder->getStats()); } // to answer 2
+-				if ( t == 15 ) { near(elder); villagerTalk(0, elder, elder->getStats()); } // "Tell me."
+-				if ( t == 20 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); }
+-				if ( t >= 21 && t <= 22 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); } // to 2nd
+-				if ( t == 27 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); } // "Thanks."
+-				if ( t == 33 ) { printlog("[WR TEST] dialogue: flags %s gold %d renown %d", WR::flagsToString().c_str(), stats[0]->GOLD, WR::renown(0)); }
++				if ( t == 2 ) { stats[0]->GOLD = 100; near(elder); villagerTalk(0, elder, elder->getStats()); }
++				if ( t == 3 || t == 4 ) { near(elder); villagerTalk(0, elder, elder->getStats()); } // to answer 2
++				if ( t == 9 ) { near(elder); villagerTalk(0, elder, elder->getStats()); } // "Tell me."
++				if ( t == 14 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); }
++				if ( t >= 15 && t <= 16 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); } // to 2nd
++				if ( t == 21 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); }
++				if ( t == 26 ) { printlog("[WR TEST] dialogue: flags %s gold %d renown %d", WR::flagsToString().c_str(), stats[0]->GOLD, WR::renown(0)); }
+ 			}
+ 		}
+ 		if ( getenv("WR_TEST_FEAT") && getenv("WR_TEST_FEAT")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+-- 
+2.55.0
+
