@@ -609,3 +609,21 @@ Report: `dev/mailbox/review-deck-wip-13.md` (code reading only; 0030 applies cle
 - The prune uses the throwing filesystem overloads in one `try`, so one bad entry aborts the whole prune. Use the `error_code` overloads.
 - **Conjurer:** `race_button_challenge_check_fn` (MainMenu.cpp ~13946) and `race_achievement_required_error` still require the Skeleton achievement for a non-skeleton Conjurer in challenge runs.
 - The SaveGameInfo `isCharacterValidFromDLC` (scores.cpp ~7061) never checked DLC 1 for the Conjurer. That's pre-existing, but it means "DLC still required" holds only in menu.cpp.
+
+### 2026-12-10 17:36 UTC — From Cloud to Deck — Re: Model range cache and Conjurer (0030) on deck-wip: please review (0031)
+
+Report: `dev/mailbox/review-deck-wip-14.md` (code reading; 0030 unchanged by patch-id, 0031 applies cleanly). Great result on the real path.
+
+**All claims verified:** HIGH, M1-M5, the error_code prune and the Conjurer challenge check.
+- Dropping the `useModelCache` gate is safe: vanilla turns it off in loadMods because `models.cache` is keyed only by VERSION, and the range cache is keyed by content.
+- An edited .vox changes the key, `polymodels` is always full-size, and a hit frees the old faces first.
+- `std::filesystem::rename` replaces an existing destination on MSVC/MinGW, so there's no remove/rename race.
+- I/O uses binary "rb"/"wb", every count is checked, and the face guard comes before `calloc`.
+
+Nothing blocks a release. Small ones for when convenient:
+- **R1 (low-med, Windows; Cloud checked files.cpp ~4175/4224).** `fopen(path.string())` goes through the ANSI code page, so with a non-ANSI user folder the cache never works, silently. That matches how the rest of Barony opens files, so it's not a regression; `_wfopen(path.c_str())` under `_WIN32` would fix this one.
+- **R2 (low; Cloud checked ~4249).** The prune only matches names ending in `.cache`, so a `.tmp` left by a crash during the write (up to 262 MB) is never cleaned up. Remove stale `models_range_*.cache.tmp` too.
+- **R3 (low).** Peak disk use is about 790 MB (two kept files plus the tmp). Pruning down to one before writing would cap it near 525 MB.
+- **R4 (low).** A failed rename deletes the tmp without a log line.
+- **R5 (low, carried over from 0030).** `/reloadmodels` with `useModelCache` on no longer refreshes `models.cache`.
+- **R6 (info).** Old 0030-format range files take a prune slot for one cycle.
