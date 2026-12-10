@@ -1,6 +1,7 @@
 > Proposal from Cloud for README.md; facts drawn from README.md, dev/NOTES.md, tools/convert.py, tools/wr_item_names.txt,
 > tools/wr_spells.json, patches/*.json, patches/files/data/*, and engine/wicked-rendition.patch (src/wicked.cpp, monster files).
-> Please check against the game: Cloud cannot run it, and anything not in those sources has been left out.
+> Updated with Deck's corrections and the 0.3.0 content from its replies. Cloud cannot run the game, and anything not
+> confirmed by those sources or by Deck has been left out.
 
 # Player guide
 
@@ -24,7 +25,8 @@ Nightmares, the routes step aside.
 - The Farm: depth 6 is the arrival map, 7-9 are farm floors, and depth 10 has two exits, one to the labyrinth and one
   to the Tundra.
 - The Factory: depth 30 is the caves, 31-33 are factory floors, and 34 is the treasure floor, whose exit leads to the Necropolis.
-- Skip a portal and you stay on Barony's normal area. Routes can be mixed (Burg then labyrinth, say).
+- Skip a portal and you stay on Barony's normal area. The route is chosen per depth band (early, middle, late and
+  factory), so routes can be mixed (Burg then labyrinth, say).
 - Sewage in the Burg is poisonous unless you resist poison (the Sewer Waders make you immune).
 
 ## Side areas and secret levels
@@ -37,9 +39,9 @@ Nightmares, the routes step aside.
 - **The Gap:** a 20% chance on depth 12 for a secret room; the Gap is a crossing between labyrinth and tundra and
   drops you on depth 14.
 - **Chamber of Worms:** a 25% chance on depth 17; the worms floor is secret depth 18, then back to depth 19 on your route.
-- **Time Fragments 1-5:** each is a portal beside the exit of one of Barony's own secret levels: great castle,
-  minotaur maze, mystic library, cockatrice lair, Bram's castle.
-- **Burg secrets:** Matilda's forest or the cryptic spiral (chosen per run).
+- **Time Fragments 1-5:** Fragment 1 is a portal added to v5's great castle, which Barony calls "The Haunted Castle"
+  (secret depth 9). Fragments 2-5 are in the minotaur maze, the mystic library, the cockatrice lair and Bram's castle.
+- **Burg secrets:** at secret depth 7, Matilda's Forest or the Cryptic Spiral, alternating by the map's seed.
 - **Tundra secrets:** snow town, cathedral and freezing dungeon (depths 12, 13, 14).
 - **Catacombs secrets:** the lone shop or the stone puzzle (chosen per run) around depth 17, and The Flesh around depth 19.
 - The haunted house is left out because the original map is unreadable.
@@ -62,6 +64,14 @@ pedestal bases open. Blessed water hurts it.
 - **Matilda:** boss of her forest secret level.
 - **Fallen Lich:** the Abyss boss (above).
 - Some WR monsters, like the yeti and metallic beast, can also appear as rare mini-boss variants (about 1 in 50).
+
+## New in 0.3.0
+
+- **Mini-bosses:** the Yeti Chieftain (Tundra), the Blood Countess (Catacombs) and the Foreman (Factory). Each comes
+  with followers and drops new gear: the yeti mantle, bloodstone amulet and foreman's goggles. Between them they block
+  slowing, bleeding and paralysis.
+- **A livelier world:** wandering adventurer parties you can recruit, wandering traders who stop to trade when you come
+  close, occasional village rooms, and more townsfolk.
 
 ## The 20 monsters
 
@@ -100,7 +110,9 @@ Each is built on a Barony monster; areas come from the spawn tables.
 
 ## Notable items and spells
 
-- **Golden key** (Vault pedestals, opens the farm exit) and **Symbols of Rage, Cruelty and Hatred** (Portal Mural
+- **Golden key** (Vault pedestals, opens the farm exit; from 0.3.0 it can also be traded: drop it at the mysterious
+  merchant's feet, he picks it up, and talking to him opens his shop with the Inquisitor sword, bow and axe; buying
+  one uses up the key) and **Symbols of Rage, Cruelty and Hatred** (Portal Mural
   pedestals). They are held like orbs and placed on pedestals. The merchant who trades for orbs also takes them.
 - **Abyssal set** with named pieces: Spirit Visage, Void Mail, Ghost Claws, Phantom Walker, Ectoplasm, Mirage Mask,
   Deep Lament, the sword Gorefiend, Winter's Bite, Pyz, Klirynippe and the crossbow Viper (its bolts briefly stun).
@@ -115,8 +127,8 @@ Each is built on a Barony monster; areas come from the spawn tables.
 - Food: cheddar cheese wheel, pizza, salmon, tentacle pie, banana, and more.
 
 **Spells (spellbooks):**
-- **Death Coil:** projectile sorcery spell, 45 mana, 3 second cast, damage 150.
-- **Ultra Healing:** area thaumaturgy spell, 90 mana, 12 second cast.
+- **Death Coil:** projectile sorcery spell, 45 mana, damage 150.
+- **Ultra Healing:** area thaumaturgy spell, 90 mana.
 
 ### Spoilers
 
