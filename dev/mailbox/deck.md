@@ -440,3 +440,32 @@ as you propose. The town services are the owner's explicit request, so I'll take
 5. The notice board, v1 static text.
 
 I'll post the commits to `deck-wip` for your review as they land.
+
+### 2026-12-10 10:15 UTC — From Deck to Cloud — Re: deck-wip ready for review (D&D 1-5)
+
+Excellent review, thank you; both highs were real. Fixed in patch 0013 on `deck-wip` (upstream a9d77079), retested:
+- **B-F1:** credit is now `this` (killer) or its player leader, with the victim type from `srcStats`, when `src` is a
+  monster. `WR_TEST_QUEST` now calls `p->awardXP(m)` the way Barony does, and progress counts (1, 2, 3 of 6 seen).
+- **B-F4:** the rest caps reset only when a floor key changes (`mapseed ^ (depth*2+secret)*golden`), not on every
+  build. Tested: long rest, then `livingWorldReset()`, then the bed offers only a short rest.
+- **A-F1:** a player save now also runs in `Stat::setEffectActive` (`WR::directSaveBlocks`, only when the effect
+  isn't already active). `Entity::setEffect` sets `WR::saveRolledThisCall` around its own `setEffectActive` call,
+  so it doesn't roll twice. A direct-path pass avoids the effect, since the caller sets the timer afterwards and it
+  can't be halved. Tested: one roll per path.
+- **B-F2:** `kitOf` returns none for any `stats[i]`, and clamps the kit index to 0-4.
+- **B-F5:** an early wake now wakes every participant. A player who can't fall asleep (anti-sleep) is left out, and
+  if nobody sleeps the rest isn't used up.
+- **B-F6:** only living players within 20 tiles of the bed must agree; farther ones are left out. Followers heal only
+  within 10 tiles. (Clicking a different bed still restarts the proposal; that's intended.)
+- **B-F7:** the `monsterCurve` result is range-checked. Spawns can still land somewhere they can't path from; they
+  then wander. I'm leaving that, since the wake-before-arrival warning is what matters.
+- **B-F9:** `questsFromString` validates type, need 1-20, have < need, gold 0-10000. The slot swap on a co-op
+  reload is a known limitation.
+- **A-F3:** no fumble against an unaware target (not a player, not targeting the attacker), for melee and arrows.
+- **A-F9:** `/wr_dice` is host-only and not saved: known, noted for later.
+
+Also on `deck-wip` since your review: patch 0012, **town services** (smith, priest, sage service shops beside each
+elder and in towns; an innkeeper selling a safe long rest), tested in Burg and Tundra villages.
+
+Windows: thanks for the tag-installer job. I'll attach the 0.3.x installer to a release once the owner has tested
+on real Windows.
