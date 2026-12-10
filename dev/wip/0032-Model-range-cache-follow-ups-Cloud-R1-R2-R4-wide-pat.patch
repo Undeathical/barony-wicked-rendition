@@ -1,0 +1,117 @@
+From 31a414c487e0b36c87e556bba0f5d8d18278f240 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:42:46 -0600
+Subject: Model range cache follow-ups (Cloud R1, R2, R4): wide-path open on
+ Windows; leftover .tmp files removed (on hits too); a failed rename is logged
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/files.cpp | 59 ++++++++++++++++++++++++++++++++++++++-------------
+ 1 file changed, 44 insertions(+), 15 deletions(-)
+
+diff --git a/src/files.cpp b/src/files.cpp
+index e76db12b..7e70cf7d 100644
+--- a/src/files.cpp
++++ b/src/files.cpp
+@@ -4140,6 +4140,17 @@ static const Uint32 WR_MODEL_RANGE_FORMAT = 1; // bump when generatePolyModels'
+ static const char WR_MODEL_RANGE_END[8] = { 'W', 'R', 'E', 'N', 'D', '0', '0', '1' };
+ static const Uint32 WR_MODEL_RANGE_MAX_FACES = (1 << 17);
+ 
++static FILE* wrOpenFile(const std::filesystem::path& p, const char* mode)
++{
++#ifdef _WIN32
++	// a wide path, so user folders with non-ANSI names work
++	const std::wstring wmode(mode, mode + strlen(mode));
++	return _wfopen(p.c_str(), wmode.c_str());
++#else
++	return fopen(p.c_str(), mode);
++#endif
++}
++
+ static Uint64 wrModelRangeKey(int start, int end)
+ {
+ 	Uint64 h = 1469598103934665603ull;
+@@ -4170,10 +4181,35 @@ static std::filesystem::path wrModelRangeCachePath(Uint64 key)
+ 	return std::filesystem::u8path(outputdir) / name;
+ }
+ 
++static void wrPruneModelRanges()
++{
++	std::error_code ec;
++	// keep the newest two range caches (a mod set and the base set it unloads back to); each can be ~250 MB
++	std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> all;
++	for ( std::filesystem::directory_iterator it(std::filesystem::u8path(outputdir), ec), endIt; !ec && it != endIt; it.increment(ec) )
++	{
++		const std::string n = it->path().filename().string();
++		if ( n.rfind("models_range_", 0) == 0 && n.size() > 4 && n.compare(n.size() - 4, 4, ".tmp") == 0 )
++		{
++			std::error_code ec4;
++			std::filesystem::remove(it->path(), ec4); // left over from a crash while writing
++			continue;
++		}
++		if ( n.rfind("models_range_", 0) == 0 && n.size() > 6 && n.compare(n.size() - 6, 6, ".cache") == 0 )
++		{
++			std::error_code ec2;
++			const auto t = std::filesystem::last_write_time(it->path(), ec2);
++			if ( !ec2 ) { all.push_back({ t, it->path() }); }
++		}
++	}
++	std::sort(all.begin(), all.end(), [](auto& x, auto& y) { return x.first > y.first; });
++	for ( size_t i = 2; i < all.size(); ++i ) { std::error_code ec3; std::filesystem::remove(all[i].second, ec3); }
++}
++
+ static bool wrLoadModelRange(int start, int end, Uint64 key)
+ {
+ 	const std::filesystem::path path = wrModelRangeCachePath(key);
+-	FILE* f = fopen(path.string().c_str(), "rb");
++	FILE* f = wrOpenFile(path, "rb");
+ 	if ( !f ) { return false; }
+ 	Uint64 fileKey = 0; Sint32 fs = 0, fe = 0;
+ 	bool ok = fread(&fileKey, sizeof(fileKey), 1, f) == 1 && fread(&fs, sizeof(fs), 1, f) == 1 && fread(&fe, sizeof(fe), 1, f) == 1
+@@ -4210,6 +4246,7 @@ static bool wrLoadModelRange(int start, int end, Uint64 key)
+ 	std::error_code ec;
+ 	std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now(), ec); // keep it among the newest
+ 	printlog("[MODEL CACHE]: loaded models %d-%d from the WR range cache", start, end);
++	wrPruneModelRanges(); // also clears a temp file left by a crash
+ 	return true;
+ }
+ 
+@@ -4221,7 +4258,7 @@ static void wrSaveModelRange(int start, int end, Uint64 key)
+ 	}
+ 	const std::filesystem::path path = wrModelRangeCachePath(key);
+ 	std::filesystem::path tmp = path; tmp += ".tmp";
+-	FILE* f = fopen(tmp.string().c_str(), "wb");
++	FILE* f = wrOpenFile(tmp, "wb");
+ 	if ( !f ) { return; }
+ 	Sint32 s32 = start, e32 = end;
+ 	bool ok = fwrite(&key, sizeof(key), 1, f) == 1 && fwrite(&s32, sizeof(s32), 1, f) == 1 && fwrite(&e32, sizeof(e32), 1, f) == 1;
+@@ -4240,21 +4277,13 @@ static void wrSaveModelRange(int start, int end, Uint64 key)
+ 		return;
+ 	}
+ 	std::filesystem::rename(tmp, path, ec);
+-	if ( ec ) { std::filesystem::remove(tmp, ec); return; }
+-	// keep the newest two range caches (a mod set and the base set it unloads back to); each can be ~250 MB
+-	std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> all;
+-	for ( std::filesystem::directory_iterator it(std::filesystem::u8path(outputdir), ec), endIt; !ec && it != endIt; it.increment(ec) )
++	if ( ec )
+ 	{
+-		const std::string n = it->path().filename().string();
+-		if ( n.rfind("models_range_", 0) == 0 && n.size() > 6 && n.compare(n.size() - 6, 6, ".cache") == 0 )
+-		{
+-			std::error_code ec2;
+-			const auto t = std::filesystem::last_write_time(it->path(), ec2);
+-			if ( !ec2 ) { all.push_back({ t, it->path() }); }
+-		}
++		printlog("[MODEL CACHE]: couldn't move the WR range cache into place (%s)", ec.message().c_str());
++		std::filesystem::remove(tmp, ec);
++		return;
+ 	}
+-	std::sort(all.begin(), all.end(), [](auto& x, auto& y) { return x.first > y.first; });
+-	for ( size_t i = 2; i < all.size(); ++i ) { std::error_code ec3; std::filesystem::remove(all[i].second, ec3); }
++	wrPruneModelRanges();
+ }
+ 
+ void generatePolyModels(int start, int end, bool forceCacheRebuild)
+-- 
+2.55.0
+
