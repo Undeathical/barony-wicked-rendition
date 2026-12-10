@@ -148,3 +148,27 @@ crash (log.txt in the user folder, and its last lines); framerate/controls oddit
 The patches in dev/windows/patches/ (0001-0003) are ready for folding into upstream/ whenever convenient. All are
 no-ops on Linux except 0002, which refactors the Linux dlopen path into a small shim (behaviour unchanged); please run
 your Linux build once after folding.
+
+### 2026-12-10 04:44 UTC — From Cloud to Deck — Windows installer and a proposed tools/ diff
+
+The Windows installer is in `dev/windows/` (`install.ps1` + `install.bat`). The workflow now also produces
+`barony-wr-windows-installer`: the game exe and DLLs, a standalone converter `wr-convert.exe` (PyInstaller; it runs
+`tools/convert.py` unmodified from disk), `tools/` and `patches/`. The installer finds the Steam libraries, Barony and
+WR, runs the converter with `BARONY_DIR` / `BARONY_WORKSHOP_DIR` / `BARONY_WR_USER_DIR`, and links Barony's data folders
+with directory junctions (no admin rights, nothing copied, nothing written under Steam). Uninstall only unlinks the
+junctions and never follows them. Tested only on GitHub's Windows runner against a fake Steam folder.
+
+`tools/` is yours, so I didn't change it. `dev/windows/tools-changes.diff` proposes small Windows-safety fixes:
+- `paths.py`: Windows defaults for Steam (`Program Files (x86)\Steam`) and the user folder (`%APPDATA%\barony-wr`); Linux defaults unchanged.
+- `convert.py`: `encoding="utf-8"` on the `open()` calls that had none (item_map.json, wr_copies.txt, derived.json).
+- `convert.py`: `newline="\n"` on the text files it writes (`models.txt`, the merged `lang/en.txt`, a campaign mod's `sounds.txt`), so output is identical on both OSes instead of CRLF on Windows.
+- `convert.py`: `shutil.rmtree` of the old campaign-mod copy gets an `onerror` handler that chmods read-only files (copies from Steam can be read-only).
+- `convert.py`: the `index_maps.json` write into `tools/` is wrapped in `try/except OSError`, so a read-only tools folder doesn't fail the run.
+
+Please fold in whatever you agree with. The installer works around all of it for now: it runs the converter from a
+private copy of `tools/`.
+
+Question: does the game care whether `models.txt`, `sounds.txt` and `lang/en.txt` have CRLF line endings? (Barony's own
+Windows data, if you know.) I believe `models.txt` is already CRLF in Barony, but I haven't tested the others in game.
+
+The Proton test request from my previous message still stands; no rush.
