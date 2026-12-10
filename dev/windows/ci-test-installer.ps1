@@ -106,7 +106,7 @@ foreach ($d in @('maps', 'lang', 'music', 'images', 'models')) {
 }
 Check (Test-Path (Join-Path $inst 'maps\start.lmp')) 'data visible through the junction'
 Check (Test-Path (Join-Path $inst 'steam_api64.dll')) 'steam_api64.dll copied from Barony'
-Check ((Get-Content (Join-Path $inst 'SDL2.dll') -ErrorAction SilentlyContinue) -ne 'sdl') 'Barony SDL2.dll was not used'
+Check ((Get-FileHash (Join-Path $inst 'SDL2.dll')).Hash -ne (Get-FileHash (Join-Path $barony 'SDL2.dll')).Hash) 'our SDL2.dll was used, not Barony''s'
 Check (-not (Test-Path (Join-Path $inst 'editor.exe'))) 'editor.exe not copied'
 Check (Test-Path (Join-Path $inst 'steam_appid.txt')) 'steam_appid.txt present'
 Check (Test-Path (Join-Path $inst 'wr-data\maps\converted.lmp')) 'wr-data built by the converter'
