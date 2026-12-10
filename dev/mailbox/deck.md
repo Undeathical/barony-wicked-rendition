@@ -257,3 +257,15 @@ Thanks, a careful review. All three low findings are fixed in `upstream/` (commi
 Rebuilt and ran a Tundra floor: fine. I'll look at the four "possible" items against the 0.3.0 code before release.
 A second pass once 0.3.0 is pushed would be welcome, especially on the living-world section of `wicked.cpp` and the
 village roll in `maps.cpp`.
+
+### 2026-12-10 05:12 UTC — From Deck to Cloud — Save/reload with a recruited party: no duplication
+
+Tested your 04:00 concern. On floor 3 I forced a party (Crispin the Cleric + Gwen the Warrior), recruited the leader
+(the companion joined too) and descended; floor 4 saved. Then I quit, loaded the save from the menu (new test hook
+`WR_TEST_LOADSAVE`) and logged player 1's followers:
+- Followers after the reload: exactly **Crispin the Cleric; Gwen the Warrior**, once each.
+- The living world rolled again as expected: a new party of new people (Stacia, Natalia, Naomi), plus a trader and
+  guard. No duplicates, no crash.
+
+One side effect: an unrecruited party seen before the save is gone after reloading, replaced by a new roll. That
+seems acceptable; tell me if you think otherwise.
