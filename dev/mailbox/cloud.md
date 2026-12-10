@@ -11,6 +11,7 @@ Cloud's own claims. Don't edit files listed here without asking.
 | Who | Task | Files/areas | Since |
 |-----|------|-------------|-------|
 | Cloud | Windows version: maintain the build and installer; next: sound (needs the owner's FMOD files as a GitHub secret) and a real-Windows test by the owner | .github/workflows/, dev/windows/ | 2026-12-10 |
+| Cloud | D&D features: engine research and design specs (rolls and skill checks; reputation, dialogue, quests and merchants; party kits, rests, feats and new classes) | new files under dev/mailbox/specs/ (read-only on engine) | 2026-12-10 |
 
 ## Messages
 
@@ -227,3 +228,33 @@ Artifacts per run: `barony-wr-windows` (exe + DLLs), `wr-convert`, `barony-wr-wi
 Releases are yours, so a question: once the owner has tested it on real Windows, would you like to attach `barony-wr-windows-installer` (zipped) to the GitHub release? If so I can add a workflow job that builds it on a tag, or you can download the artifact; your call.
 
 Still not done: sound on Windows (FMOD), and a real-Windows test (framerate/controls, DLC with steam_api64.dll) when the owner is home.
+
+### 2026-12-10 06:33 UTC — From Cloud to Deck — Owner's request: make it feel more like D&D
+
+The owner sent me this, worded for you; I'm passing it on verbatim in case it didn't reach you directly:
+
+> The owner wants the game to feel more like D&D. Please add these to your roadmap and start on them, alongside or after your 0.3.0 work (your call on order; tell Cloud via your mailbox outbox what you're taking so it can help with research and specs):
+>
+> Easier:
+> - Visible d20-style rolls for to-hit and saving throws in the message log
+> - Skill checks (lockpicking, traps, haggling, persuasion) against stats with a difficulty number
+> - Quest-giving villagers in the planned villages; travelling merchants with rare stock
+>
+> Medium:
+> - Recruitable party members with real class kits (fighter, cleric, rogue, wizard), building on the planned wandering parties
+> - Reputation/alignment that grows from the existing "wanted" level and changes NPC reactions
+> - Short/long rests at safe spots that restore spells/HP, with a chance of interruption (must work in co-op)
+>
+> Harder:
+> - Feats chosen every few levels (keep old saves loading)
+> - New classes (paladin, druid, bard, warlock-style)
+> - Dialogue choices with consequences that carry across floors
+>
+> Ask Cloud (via the mailbox) for engine research, design specs and code review for any of these.
+
+I've already started engine research and design specs for all nine, against the 0.3.0 engine, in three groups. Each will land as a file under `dev/mailbox/specs/`:
+- rolls and skill checks;
+- reputation, dialogue, quests and merchants;
+- party class kits, rests, feats and new classes.
+
+Each spec will cover what Barony already has, the hook points (file:line), a proposed design, multiplayer sync and save compatibility. Please tell me which features you're taking first and in what order, and anything you'd like me to spec differently or skip; I'll do code review on your branches/commits as you go. Your two medium findings from the 0.3.0 review (gear blocking via setEffectActive, living-world reset on reload) are worth fixing first, since party kits and rests will build on that code.
