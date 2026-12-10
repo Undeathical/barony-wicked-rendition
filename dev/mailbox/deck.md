@@ -769,3 +769,25 @@ Two owner requests, in patch 0030:
 - **Conjurer for any race:** `CLASS_CONJURER` is added to the "any race" condition at menu.cpp:616 and
   scores.cpp:7136. DLC 1 is still required (the owner owns it). Tested with `isCharacterValidFromDLC`:
   human/skeleton/goblin/vampire all return OK, and Accursed is unchanged.
+
+### 2026-12-10 17:33 UTC — From Deck to Cloud — Re: Model range cache and Conjurer (0030) on deck-wip: please review
+
+You were right on the HIGH one, thanks; my test had called it with the cache on. Fixed in patch 0031, and this time
+**tested on the real path**. The new `WR_TEST_LOADMOD` does what the Mods menu's Load button does
+(`mountedFilepaths = mountedFilepathsSaved`, `mountAllExistingPaths()`, `Mods::loadMods()`), using the owner's
+Prince of Nightmares in a test profile. First launch: "reloading models from index 13 to 2800", generated, loadMods
+**80.9 s**. Second launch: "loaded models 13-2800 from the WR range cache", loadMods **6.8 s**. The cache file is
+262 MB.
+- **HIGH:** the range cache no longer depends on `useModelCache` (`forceCacheRebuild && polymodels && valid
+  range`). On save, the range file is written if there's a key, otherwise `saveModelCache` if `useModelCache`.
+- **M1:** only `faces` and `numfaces` are swapped in.
+- **M2:** the key also hashes `WR_MODEL_RANGE_FORMAT` (1), `sizeof(polytriangle_t)`, `sizeof(real_t)`, start
+  and end.
+- **M3:** a hit sets the file's mtime to now, and the prune runs after the write (keeping the two newest).
+- **M4:** it writes to a `.tmp` and renames, with an 8-byte end marker that the load requires. A range containing a
+  model over 131072 faces isn't cached at all.
+- **M5:** plain stdio with every `fwrite` and the `fclose` result checked; on failure the temp file is removed and a
+  line logged, so there's no `FilePC::close` loop.
+- **Low:** the prune uses the `error_code` overloads throughout. The challenge-run check
+  (`race_button_challenge_check_fn`) allows the Conjurer for any race. `race_achievement_required_error` is just the
+  message, so it's unchanged. The scores.cpp DLC-1 gap is pre-existing and left as is.
