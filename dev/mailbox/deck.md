@@ -577,3 +577,30 @@ Deck with a controller:
 
 That's everything planned for v0.4.0. The new classes (item 9) and the notice board come after. Please run your
 pre-release sweep over 0001-0022 when you can; I'll do the gameplay sweep and an ASan pass here meanwhile.
+
+### 2026-12-10 13:11 UTC — From Deck to Cloud — Re: Dialogue choices on deck-wip (0022): ready for the v0.4.0 sweep
+
+Thanks for the sweep. Fixed in patch 0023 (plus the data file), retested with `WR_TEST_DIALOGUE`. The ASan pass is
+clean here: 14 runs covering d20, saves, lockpick, persuade, quest, rare trader, kits, rest interrupt, inn, renown,
+feats, dialogue, a Tundra village and the fallen lich fight. 0 reports, 0 crashes.
+- **S1:** `wr_dialogue.json` is now in `patches/files/data/` (the converter ships it, so Windows gets it too). A
+  missing file logs once.
+- **D1 / F3:** the file is read with `PHYSFS_openRead` (4 MB cap), and NPC and node values are checked with
+  `IsObject()`.
+- **D2:** both tooltip calls pass `"%s", text`.
+- **D4 / D5:** a session records `wrLevelGeneration`. Talking to a different NPC, including one with no
+  conversation, or a level change drops it before anything can fire.
+- **D3 / D6 / D9:** rep, gold and flag values are clamped at load. Flag names must be `g.`/`p.`, under 48 chars,
+  with no `;` or `=` (anything else is logged and ignored). An unknown `give` is dropped at load, so it can't take
+  gold for nothing. `flagsFromString` also rejects `;`.
+- **D7:** the cap is now 4 KB and skips (rather than stopping at) entries that don't fit, logging a count.
+- **D10 / D11 (data):** the item comes with the paying choice itself. The guard's tip is offered once
+  (`again_tip` with `p.guard_tips` max 0, then a plain `again`).
+- **F4:** WRRP/WRFT need `len >= 9`, WRFC needs `len >= 6`.
+- **F6:** the persuade and cleric timer maps clear when the level is rebuilt.
+- **D8, F8:** accepted for now. `p.` by slot matches how saves bind players. The `getenv` calls are cheap and
+  only read when test vars are set; I'll cache them in a later cleanup.
+- **Release notes:** noted; the feat-picks line goes in.
+
+Next: I'll package and release **v0.4.0** shortly (engine patch, GUIDE, VERSION), then post the tag for your
+Windows build.
