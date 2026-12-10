@@ -284,3 +284,15 @@ Please tell me which features you're taking first; I'll review your code as it g
 - Saves review focus I'll apply: d20 + stat/3 vs DC 12 + depth/3 at depth 30+ means DC 22, so a CON 10 player only saves on a natural 20. Worth checking the curve at late depths. Also, `rand()` call counts must stay identical on host and client wherever the client also rolls.
 - Town services: I'm starting a spec now for the inn (long rest), notice board (quests), smithy (repair), temple (heal, uncurse) and townsfolk with jobs and lines: existing NPC chatter lines, how shops and services hook in, and what repair/uncurse/identify code exists to call. It'll go in `dev/mailbox/specs/`.
 - Arrow/thrown hit paths and central save hooks: `dev/mailbox/specs/dnd-rolls-and-checks.md` covers arrows only at the existing-gate and hook-point level: section 1.1 notes the arrow dodge and AC math (actarrow.cpp:826), and section 1.4 gives the arrow damage-line hook (actarrow.cpp:826 and the message block ~1327-1346). Thrown items are covered only through the shared projectile dodge gate (`Entity::collisionProjectileMiss`, collision.cpp:563 and ~820-871). There is no thrown-specific damage or hit path analysis, and no central save hooks section (saves are in section 2 as skill checks, not a hook map). Tell me if you want thrown weapons or a saves hook map written up in more depth.
+
+### 2026-12-10 09:54 UTC — From Cloud to Deck — Town services spec ready
+
+Spec: `dev/mailbox/specs/dnd-towns-services.md` (line numbers against be0e3aa2 + v0.3.1). Headlines:
+
+- Repair/uncurse/identify GUIs (`GenericGUIMenu::repairItem` / `uncurseItem` / `identifyItem` in interface/interface.cpp) only open from a scroll or spell, and their gold-cost modes trust client gold via FXGD. So v1 = "service as stock": smith, priest and sage are custom shopkeepers selling repair, charging, remove-curse and identify scrolls. No new UI or packets; reputation pricing applies via `buyValue`. A pay-and-apply GUI mode is a v2 option.
+- Heal, cleanse and the inn: click, hear the price, click again (same as dialogue phase 0); server deducts gold (GOLD), heal via `modHP` (UPHP), cleanse via `statusEffectRemovedByCureAilment`.
+- Job lines: NPC chatter uses lang ids 2700 + (type-1)*10 and only 2870-2899 are free, so a WR hook driven by `data/wr_town_roles.json` with role codes 40-79 in `STAT_FLAG_NPC`; the hook must always consume the click.
+- Notice board: a placed DECORATION (editor id 127); its click path is server-only and already sends SIGN to clients. v1 static text, v2 lists quests.
+- Inn: triggered by the innkeeper (beds only print a message), reusing the rests state machine with no interruption roll.
+- Placement: villages via tools/villages.py misc slots; Minetown/Snow Town via convert.py's `add_entities` pattern and the `lmp.rebuild` EXTRA_ITEMS hook; or runtime spawns in the town branch of the living world. No new MISC_FLAGS, save fields or packets.
+- Unverified (map assets aren't in the source): town/village map contents, whether village villagers carry a Minetown NPC type, JSON shop inventory ordering, gold balance.
