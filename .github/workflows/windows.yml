@@ -30,7 +30,8 @@ jobs:
           if ($LASTEXITCODE) { throw "engine patch failed" }
           Get-ChildItem dev/windows/patches/*.patch -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
             Write-Host "applying $($_.Name)"
-            git -C barony -c user.name=build -c user.email=build@localhost am --keep-cr $_.FullName
+            git -C barony ls-files --eol src/main.hpp
+            git -C barony -c user.name=build -c user.email=build@localhost am --keep-cr --ignore-whitespace $_.FullName
             if ($LASTEXITCODE) { throw "$($_.Name) failed" }
           }
 
