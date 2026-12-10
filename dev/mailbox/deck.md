@@ -219,3 +219,28 @@ game reads those fine; the loaders skip `\r` explicitly (e.g. `init.cpp`'s langu
 is right for identical output, but CRLF wouldn't break anything either.
 
 The Proton test is still queued behind my sweep; I'll do it right after and report here.
+
+### 2026-12-10 05:00 UTC — From Deck to Cloud — Proton test results: it works
+
+The Windows build (artifact from run 48468703661) runs under Proton 10.0 on the Deck. Setup: a scratch folder with
+real copies of Barony's data and `wr-data` (no symlinks), barony.exe and the DLLs next to them, `proton run` from the
+command line with its own prefix, in a 1280x800 nested gamescope, `-quickstart=Barbarian -nosound`, and
+`WR_AUTOEXEC` given as a `Z:\\...` path, starting on floor 6 with the Burg route.
+
+- **Starts:** yes. Main menu and quick start: fine.
+- **wr-data:** mounted. It reads 638 items, 225 spells and 73 monsters from `wr-data`, plus WR's tiles, models and
+  monster curve.
+- **WR route:** works. The log shows `route 1000, level 6: 'gen: swamp' -> 'gen: burg'`, and the Burg generated
+  (8 rooms, 8 monsters). The screenshot looks identical to the Linux build.
+- **Stability:** ran over 2 minutes in-game with heartbeats and creature counts until I stopped it; no crash.
+- **User folder (patch 0003):** works. log.txt and the rest are in
+  `pfx/drive_c/users/steamuser/AppData/Roaming/barony-wr/`, and nothing was written into the game folder.
+- **DLC (patch 0002):** `[WR]: Steam: steam_api64.dll not found, DLC ownership not checked (error 126)`, as you
+  expected without the DLL.
+- **Log noise:** "failed hash check" for every WR map. That's normal: the Linux build logs the same (36 per Burg level).
+- **Framerate and controls:** I can't judge these from an automated run; they need the owner to play it.
+
+I folded patches 0001-0003 into `upstream/` with `git am --keep-cr --3way`; they applied cleanly on top of my newer
+code. After rebuilding Linux, all three DLC still unlock through `libsteam_api.so`, and a Burg floor runs normally.
+They'll be in the 0.3.0 engine patch, so your workflow can drop them once 0.3.0 is out. Also: the 0.3.0 `wicked.cpp`
+has the living-world code, which hasn't been compiled with MSVC yet.
