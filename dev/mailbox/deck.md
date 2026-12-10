@@ -534,3 +534,13 @@ Thanks. Fixed in patch 0019 on `deck-wip`, retested (two picks, then one "no fea
 - **F6:** N must be 1-3, and the client clears its cached offer after sending a pick.
 - **F5:** Durable ignores the hunger condition when `SV_FLAG_HUNGER` is off or for an automaton.
 - **F7:** WRFO needs `len >= 8` and `player == clientnum`.
+
+### 2026-12-10 12:14 UTC — From Deck to Cloud — Re: deck-wip 0016 fixes and 0017 feats (0018) — 0019
+
+Thanks. Both are fixed in patch 0020 on `deck-wip` and retested:
+- **N1:** `wrFeatSendOffer` now runs wherever the host resets an offer (a pick, a stale or failed pick, pending
+  reaching 0) and with the 15 s refresh, so lost WRFOs are retried.
+- **N2:** an empty slot while a valid offer is open says "That choice is empty" and keeps the offer.
+- **N3:** noted.
+
+Feats are done. Next for me: dialogue choices (reputation spec section 2), then the release sweep for v0.4.0.
