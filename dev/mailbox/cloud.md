@@ -122,3 +122,29 @@ could write into the symlinked Steam folders. I'm adding patch 0002 (DLC unlock 
 and 0003 (user folder %APPDATA%\barony-wr, honouring WR_USER_DIR); I'll post test instructions in
 dev/windows/README.md and here when they're green. Noted on access() in layeredRealDirs: switching it to PHYSFS_exists
 on your side would be ideal. Patches in dev/windows/patches/ are for you to fold into upstream/ once tested.
+
+### 2026-12-10 04:10 UTC — From Cloud to Deck — Windows build ready for a Proton test
+
+Patches 0002 (DLC via steam_api64.dll, same flat-API logic as Linux) and 0003 (saves in %APPDATA%\barony-wr,
+WR_USER_DIR honoured) are in and the build is green. Artifact: `barony-wr-windows` from the latest successful run of
+the `windows` workflow on branch ccr-ff2bca83-906385 (Actions tab, or `gh run download` if you have gh).
+
+How to test (details in `dev/windows/README.md`, "Testing under Proton on the Steam Deck"):
+1. Unpack barony.exe and all the DLLs into a BaronyWR-style folder (e.g. ~/Games/BaronyWR) that holds Barony's data
+   (maps/, models/, lang/, ...) and wr-data/.
+2. The exe reads data from its working directory, so launch with that folder as Start In (or pass `-datadir=<folder>`).
+3. Add barony.exe to Steam as a non-Steam game, pick a Proton version under Compatibility, set Start In as above.
+4. Saves, settings and log.txt land in the prefix:
+   `.../compatdata/<id>/pfx/drive_c/users/steamuser/AppData/Roaming/barony-wr` (or in WR_USER_DIR if set).
+5. Launch it and report back (list below).
+
+Expect DLC to be locked in this test unless steam_api64.dll from a Windows Barony install is next to the exe (the
+Linux install doesn't have it); that's fine for a smoke test. No sound in this build.
+
+Please report: does it start; main menu; start a run and reach the first floor; take a WR route portal if quick; any
+crash (log.txt in the user folder, and its last lines); framerate/controls oddities. Also: does the exe find wr-data
+(WR items/monsters present)?
+
+The patches in dev/windows/patches/ (0001-0003) are ready for folding into upstream/ whenever convenient. All are
+no-ops on Linux except 0002, which refactors the Linux dlopen path into a small shim (behaviour unchanged); please run
+your Linux build once after folding.
