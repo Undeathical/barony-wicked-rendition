@@ -1,0 +1,168 @@
+From 6c39ef27bda5a0909e305ee762d882b0cc515f4c Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 02:09:46 -0600
+Subject: D&D: persuade a hostile human to stand down (click while it's
+ attacking you: Leadership+CHR check vs DC 12+level/3, pacified 10 s, one try
+ a minute); WR_TEST_PERSUADE
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/actmonster.cpp |   5 +++
+ src/wicked.cpp     | 104 +++++++++++++++++++++++++++++++++++++++++++++
+ src/wicked.hpp     |   5 +++
+ 3 files changed, 114 insertions(+)
+
+diff --git a/src/actmonster.cpp b/src/actmonster.cpp
+index d77257ea..38c339dc 100644
+--- a/src/actmonster.cpp
++++ b/src/actmonster.cpp
+@@ -4702,6 +4702,11 @@ void actMonster(Entity* my)
+ 			if (my->monsterTarget == players[monsterclicked]->entity->getUID() && my->monsterState != MONSTER_STATE_TALK)
+ 			{
+ 				// angry at the player, "En Guarde!"
++				if ( myStats->type == HUMAN && WR::tryPersuade(monsterclicked, my, myStats) )
++				{
++					// Wicked Rendition port: talked down (D&D persuasion check)
++				}
++				else
+ 				for ( int c = 0; c < MAXPLAYERS; ++c )
+ 				{
+ 					switch (myStats->type)
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 193ef416..125199ba 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -937,6 +937,54 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_PERSUADE") && getenv("WR_TEST_PERSUADE")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: five hostile humans around player 1; try to talk each down once, then report who still attacks
++			static std::vector<Uint32> foes;
++			static Uint32 start = 0;
++			static size_t next = 0;
++			Entity* p = players[0]->entity;
++			if ( !start )
++			{
++				start = ticks;
++				godmode = true;
++				for ( int i = 0; i < 5; ++i )
++				{
++					Entity* h = summonMonster(HUMAN, p->x + 40 * cos(i * 1.2), p->y + 40 * sin(i * 1.2));
++					if ( h && h->getStats() )
++					{
++						h->getStats()->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
++						foes.push_back(h->getUID());
++					}
++				}
++			}
++			else if ( ticks - start > TICKS_PER_SECOND * 4 && next < foes.size() && (ticks - start) % (TICKS_PER_SECOND * 2) == 0 )
++			{
++				Entity* h = uidToEntity(foes[next++]);
++				if ( h && h->getStats() )
++				{
++					h->monsterAcquireAttackTarget(*p, MONSTER_STATE_ATTACK);
++					const bool calmed = tryPersuade(0, h, h->getStats());
++					printlog("[WR TEST] persuade %s (level %d): %s", h->getStats()->name[0] ? h->getStats()->name : "human",
++						h->getStats()->LVL, calmed ? "stood down" : "still hostile");
++				}
++			}
++			else if ( next == foes.size() && ticks - start > TICKS_PER_SECOND * 16 )
++			{
++				int attacking = 0, pacified = 0;
++				for ( Uint32 uid : foes )
++				{
++					Entity* h = uidToEntity(uid);
++					if ( h && h->getStats() )
++					{
++						pacified += h->getStats()->getEffectActive(EFF_PACIFY) ? 1 : 0;
++						attacking += h->monsterTarget == p->getUID() ? 1 : 0;
++					}
++				}
++				printlog("[WR TEST] persuade summary: %d pacified, %d targeting the player", pacified, attacking);
++				next = foes.size() + 1;
++			}
++		}
+ 		if ( getenv("WR_TEST_LOCKPICK") && getenv("WR_TEST_LOCKPICK")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: lockpick the level's locked chests, one try every 1.5 s (up to 40 tries)
+@@ -2245,3 +2293,59 @@ bool WR::lockpickRoll(int player, bool worn, const char* what, int dc)
+ 		(!rolled && worn) ? " (the lock gave way, worn down)" : "");
+ 	return rolled;
+ }
++
++bool WR::skillCheck(int player, int bonus, int dc, const char* label, const char* what)
++{
++	const int roll = 1 + local_rng.rand() % 20;
++	const bool pass = roll == 20 || (roll != 1 && roll + bonus >= dc);
++	if ( *cvar_wrDice > 0 && player >= 0 && player < MAXPLAYERS )
++	{
++		messagePlayerColor(player, MESSAGE_INTERACTION, pass ? makeColorRGB(120, 220, 120) : makeColorRGB(230, 120, 120),
++			"%s %s: d20 %d %s %d = %d vs DC %d - %s", label, what, roll, bonus >= 0 ? "+" : "-", std::abs(bonus),
++			roll + bonus, dc, pass ? "success" : "failure");
++	}
++	return pass;
++}
++
++bool WR::tryPersuade(int player, Entity* monster, Stat* ms)
++{
++	if ( multiplayer == CLIENT || !monster || !ms || player < 0 || player >= MAXPLAYERS || !stats[player]
++		|| !players[player] || !players[player]->entity )
++	{
++		return false;
++	}
++	if ( ms->MISC_FLAGS[STAT_FLAG_NPC] != 0 || ms->getEffectActive(EFF_PACIFY) )
++	{
++		return false; // story NPCs and already-calm humans
++	}
++	static std::map<Uint32, Uint32> lastTry; // one attempt per human per minute
++	auto it = lastTry.find(monster->getUID());
++	if ( it != lastTry.end() && ticks - it->second < TICKS_PER_SECOND * 60 )
++	{
++		return false;
++	}
++	lastTry[monster->getUID()] = ticks;
++	Entity* p = players[player]->entity;
++	const int bonus = (stats[player]->getModifiedProficiency(PRO_LEADERSHIP) + p->getCHR()) / 10;
++	const int dc = 12 + ms->LVL / 3;
++	char what[160];
++	snprintf(what, sizeof(what), "%s", ms->name[0] ? ms->name : getMonsterLocalizedName(ms->type).c_str());
++	if ( !skillCheck(player, bonus, dc, "Persuade", what) )
++	{
++		return false;
++	}
++	if ( !monster->setEffect(EFF_PACIFY, true, TICKS_PER_SECOND * 10, true) )
++	{
++		return false; // immune (bosses and the like)
++	}
++	monster->monsterReleaseAttackTarget(true);
++	if ( ms->name[0] )
++	{
++		messagePlayer(player, MESSAGE_INTERACTION, "%s lowers their weapon.", what);
++	}
++	else
++	{
++		messagePlayer(player, MESSAGE_INTERACTION, "The %s lowers their weapon.", what);
++	}
++	return true;
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 7b1b40dc..378644cf 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -126,6 +126,11 @@ namespace WR
+ 	// Lockpicking: makes Barony's own roll (skill > rand()%200, same RNG call) and shows it as a d20 check against an
+ 	// authored DC (label only; the true odds are unchanged). Returns the original comparison.
+ 	bool lockpickRoll(int player, bool worn, const char* what, int dc);
++	// A native skill check: d20 + bonus vs dc (natural 20 passes, natural 1 fails), shown like the other checks.
++	bool skillCheck(int player, int bonus, int dc, const char* label, const char* what);
++	// Clicking a hostile ordinary human: Leadership + CHR check to talk them down (pacified for a while). True if they
++	// stood down.
++	bool tryPersuade(int player, Entity* monster, Stat* monsterStats);
+ 	// Shows an existing chance roll truthfully as a d20: p = true pass chance, u = the engine's draw in [0,1).
+ 	void presentRoll(int player, double p, double u, bool passed, const char* label, const char* what, int dc, const char* note);
+ 	bool sameAdventurerParty(Entity* a, Entity* b);
+-- 
+2.55.0
+

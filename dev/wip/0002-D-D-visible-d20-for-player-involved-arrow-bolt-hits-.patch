@@ -1,0 +1,50 @@
+From 29ee5f2aac4f19f43566a1cbb3222a24c00e4720 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 00:44:56 -0600
+Subject: D&D: visible d20 for player-involved arrow/bolt hits (natural 1
+ glances off, natural 20 crits)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/actarrow.cpp | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/src/actarrow.cpp b/src/actarrow.cpp
+index 0fea8418..eddfe385 100644
+--- a/src/actarrow.cpp
++++ b/src/actarrow.cpp
+@@ -24,6 +24,7 @@
+ #include "player.hpp"
+ #include "prng.hpp"
+ #include "mod_tools.hpp"
++#include "wicked.hpp"
+ 
+ /*-------------------------------------------------------------------------------
+ 
+@@ -910,6 +911,23 @@ void actArrow(Entity* my)
+ 					}
+ 
+ 					damage = std::max(0, damage);
++					if ( (parent && parent->behavior == &actPlayer) || hit.entity->behavior == &actPlayer )
++					{
++						// Wicked Rendition port: visible d20 (natural 1: the shot glances off, natural 20: critical)
++						const int wrD20 = 1 + local_rng.rand() % 20;
++						if ( wrD20 == 1 )
++						{
++							damage = 0;
++						}
++						else if ( wrD20 == 20 )
++						{
++							damage = std::max(damage + 1, damage * 3 / 2);
++						}
++						if ( parent )
++						{
++							WR::logD20(parent, hit.entity, wrD20, 0, wrD20 == 1);
++						}
++					}
+ 
+ 					if ( silverDamage || huntingDamage )
+ 					{
+-- 
+2.55.0
+

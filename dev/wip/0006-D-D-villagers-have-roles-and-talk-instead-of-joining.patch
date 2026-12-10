@@ -1,0 +1,392 @@
+From cb30976acf62f350f4eb03a33059179386b1e944 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 02:17:15 -0600
+Subject: D&D: villagers have roles and talk instead of joining (fixes
+ accidental recruiting); the elder gives a slay quest (the floor's most common
+ hostile species, tracked across floors, saved, paid on completion); guards
+ and villagers share rumours; WR_TEST_QUEST
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/actmonster.cpp |   4 +
+ src/entity.cpp     |   9 ++
+ src/scores.cpp     |   5 +
+ src/wicked.cpp     | 252 ++++++++++++++++++++++++++++++++++++++++++++-
+ src/wicked.hpp     |   5 +
+ 5 files changed, 273 insertions(+), 2 deletions(-)
+
+diff --git a/src/actmonster.cpp b/src/actmonster.cpp
+index 38c339dc..38e0cb99 100644
+--- a/src/actmonster.cpp
++++ b/src/actmonster.cpp
+@@ -4795,6 +4795,10 @@ void actMonster(Entity* my)
+ 							Player::SkillSheet_t::generateFollowerTableForSkillsheet = false;
+ 							printFollowerTableForSkillsheet(monsterclicked, my, myStats);
+ 						}
++						else if ( WR::villagerTalk(monsterclicked, my, myStats) )
++						{
++							// Wicked Rendition port: villagers talk (quests, rumours) instead of joining
++						}
+ 						else
+ 						{
+ 							makeFollower(monsterclicked, ringconflict, namesays, my, myStats, false);
+diff --git a/src/entity.cpp b/src/entity.cpp
+index 47692a0e..692f6f90 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -18652,6 +18652,15 @@ void Entity::awardXP(Entity* src, bool share, bool root)
+ 	{
+ 		Compendium_t::Events_t::eventUpdateMonster(src->skill[2], Compendium_t::CPDM_KILLED_BY, this, 1);
+ 	}
++	if ( behavior == &actMonster && root && multiplayer != CLIENT )
++	{
++		// Wicked Rendition port: quest progress (a follower's kill counts for its player)
++		Entity* credit = src->behavior == &actPlayer ? src : src->monsterAllyGetPlayerLeader();
++		if ( credit && credit->behavior == &actPlayer )
++		{
++			WR::questOnKill(credit->skill[2], destStats->type);
++		}
++	}
+ 
+ 	if ( this->behavior == &actPlayer && root )
+ 	{
+diff --git a/src/scores.cpp b/src/scores.cpp
+index e8ad56b2..ee9dd954 100644
+--- a/src/scores.cpp
++++ b/src/scores.cpp
+@@ -5630,6 +5630,7 @@ int SaveGameInfo::populateFromSession(const int playernum)
+ 	info->dungeon_lvl = currentlevel;
+ 	info->level_track = secretlevel ? 1 : 0;
+ 	info->additional_data.push_back(std::make_pair(std::string("wr_route"), std::to_string(WR::getMask())));
++	info->additional_data.push_back(std::make_pair(std::string("wr_quests"), WR::questsToString()));
+ 	info->players_connected.resize(MAXPLAYERS);
+ 	info->players.resize(MAXPLAYERS);
+ 	for ( int c = 0; c < MAXPLAYERS; ++c ) {
+@@ -6427,6 +6428,10 @@ int loadGame(int player, const SaveGameInfo& info) {
+ 			{
+ 				WR::setMask(atoi(pair.second.c_str()));
+ 			}
++			else if ( pair.first == "wr_quests" )
++			{
++				WR::questsFromString(pair.second);
++			}
+ 		}
+ 	}
+ 
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 125199ba..d7b7d115 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -291,9 +291,11 @@ namespace WR
+ 	const char* monsterPlural(int type) { auto m = info(type); return m ? m->plural : "monsters"; }
+ 	int templateMonster(int type) { auto m = info(type); return m ? m->base : type; }
+ 
++	void questsReset();
+ 	void reset()
+ 	{
+ 		wormsDetour = false;
++		questsReset();
+ 		setMask(startMask);
+ 		if ( startSecret )
+ 		{
+@@ -937,6 +939,52 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_QUEST") && getenv("WR_TEST_QUEST")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: talk to the elder and another villager, then slay the quest's monsters (credited via awardXP)
++			static int stage = 0;
++			static Uint32 at = 0;
++			if ( !at ) { at = ticks; }
++			Entity* p = players[0]->entity;
++			if ( stage == 0 && ticks - at > TICKS_PER_SECOND * 8 )
++			{
++				stage = 1;
++				for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++				{
++					Entity* c = (Entity*)n->element;
++					Stat* cs = c ? c->getStats() : nullptr;
++					if ( cs && !cs->getAttribute("wr_villager").empty() )
++					{
++						printlog("[WR TEST] talking to %s (%s): handled %d", cs->name, cs->getAttribute("wr_villager").c_str(),
++							(int)villagerTalk(0, c, cs));
++					}
++				}
++				printlog("[WR TEST] quest state: %s", questsToString().c_str());
++			}
++			else if ( stage == 1 && ticks - at > TICKS_PER_SECOND * 11 && !strcmp(getenv("WR_TEST_QUEST"), "descend") )
++			{
++				stage = 3;
++				printlog("[WR TEST] descending with an active quest: %s", questsToString().c_str());
++				loadnextlevel = true;
++			}
++			else if ( stage == 1 && ticks - at > TICKS_PER_SECOND * 11 )
++			{
++				stage = 2;
++				int type = -1, need = 0;
++				sscanf(questsToString().c_str(), "%d,%d", &type, &need);
++				godmode = true;
++				for ( int i = 0; type > 0 && i < need; ++i )
++				{
++					Entity* m = summonMonster(static_cast<Monster>(type), p->x + 48, p->y);
++					if ( m && m->getStats() )
++					{
++						m->awardXP(p, true, true); // the kill-credit path, as if the player had slain it
++						m->setHP(0);
++					}
++				}
++				printlog("[WR TEST] quest state after kills: %s, gold %d", questsToString().c_str(), stats[0]->GOLD);
++			}
++		}
+ 		if ( getenv("WR_TEST_PERSUADE") && getenv("WR_TEST_PERSUADE")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: five hostile humans around player 1; try to talk each down once, then report who still attacks
+@@ -1512,6 +1560,7 @@ namespace
+ 	};
+ 	std::vector<WRTrader> wrTraders;
+ 	std::map<Uint32, Uint32> wrNextTrip; // party leader uid -> next trip tick
++	Uint32 wrLevelGeneration = 0; // bumped by WR::livingWorldReset
+ 
+ 	bool wrLevelHasLivingWorld()
+ 	{
+@@ -2013,7 +2062,18 @@ namespace
+ 			}
+ 			const auto& names = st->sex == FEMALE ? randomNPCNamesFemale : randomNPCNamesMale;
+ 			std::string name = names.empty() ? std::string("Villager") : names[local_rng.rand() % names.size()];
+-			snprintf(st->name, sizeof(st->name), "%s the Villager", name.c_str());
++			static Uint32 roleLevel = 0;
++			static int roleCount = 0;
++			if ( roleLevel != wrLevelGeneration )
++			{
++				roleLevel = wrLevelGeneration;
++				roleCount = 0;
++			}
++			const char* role = roleCount == 0 ? "elder" : (roleCount % 2 ? "guard" : "commoner");
++			++roleCount;
++			st->setAttribute("wr_villager", role);
++			snprintf(st->name, sizeof(st->name), "%s the %s", name.c_str(),
++				!strcmp(role, "elder") ? "Elder" : (!strcmp(role, "guard") ? "Guard" : "Villager"));
+ 			st->clearEffect(EFF_ASLEEP);
+ 			st->EFFECTS_TIMERS[EFF_ASLEEP] = 0;
+ 			printlog("[WR] living world: %s (tile %d,%d)", st->name, (int)(e->x / 16), (int)(e->y / 16));
+@@ -2028,7 +2088,6 @@ namespace
+ 
+ namespace
+ {
+-	Uint32 wrLevelGeneration = 0; // bumped by WR::livingWorldReset
+ }
+ 
+ void WR::livingWorldReset()
+@@ -2349,3 +2408,192 @@ bool WR::tryPersuade(int player, Entity* monster, Stat* ms)
+ 	}
+ 	return true;
+ }
++
++// ---- D&D: villagers, quests and rumours ------------------------------------------------------------------------
++namespace
++{
++	struct WRQuest
++	{
++		int type = -1;   // monster type to slay, -1 = none
++		int need = 0, have = 0, gold = 0;
++	};
++	WRQuest wrQuests[MAXPLAYERS];
++
++	const char* const wrRumours[] = {
++		"They say the Burg's sewers hide a king of rats, and boots that laugh at the filth.",
++		"Past the mines the path splits. Some swear by the Tundra, some never came back to swear.",
++		"A merchant came through last week. Strange wares, stranger prices.",
++		"The yetis have a chieftain. Wears a mantle no frost can bite through.",
++		"In the Catacombs there's a countess who doesn't care for daylight. Or for you.",
++		"Adventurers pass through now and then. The clever ones travel in company.",
++		"If you find a golden key, hold on to it. The odd merchant knows what it's worth.",
++		"The deeper you go, the less the dead stay down.",
++		"Rest when you can, friend. The dungeon never does.",
++		"There's a factory down there, all gears and smoke. The foreman doesn't take visitors.",
++		"Bats are near impossible to hit. Wait for them to land.",
++		"I keep my door locked. You'd be surprised what wanders up from below.",
++	};
++
++	std::string wrSpeciesName(int type, bool plural)
++	{
++		if ( type >= 0 && type < NUMMONSTERS )
++		{
++			return plural ? getMonsterLocalizedPlural(static_cast<Monster>(type)) : getMonsterLocalizedName(static_cast<Monster>(type));
++		}
++		return plural ? "monsters" : "monster";
++	}
++
++	void wrSay(int player, Entity* who, const char* text)
++	{
++		messagePlayer(player, MESSAGE_INTERACTION | MESSAGE_WORLD, "%s: \"%s\"", who && who->getStats() ? who->getStats()->name : "", text);
++		if ( players[player] && players[player]->isLocalPlayer() && who )
++		{
++			players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(who->getUID(),
++				Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, text);
++		}
++	}
++
++	void wrGiveGold(int player, int gold)
++	{
++		stats[player]->GOLD += gold;
++		if ( multiplayer == SERVER && player > 0 && !client_disconnected[player] )
++		{
++			strcpy((char*)net_packet->data, "GOLD");
++			SDLNet_Write32(stats[player]->GOLD, &net_packet->data[4]);
++			net_packet->address.host = net_clients[player - 1].host;
++			net_packet->address.port = net_clients[player - 1].port;
++			net_packet->len = 8;
++			sendPacketSafe(net_sock, -1, net_packet, player - 1);
++		}
++	}
++}
++
++void WR::questsReset()
++{
++	for ( auto& q : wrQuests )
++	{
++		q = WRQuest();
++	}
++}
++
++std::string WR::questsToString()
++{
++	std::string out;
++	for ( int p = 0; p < MAXPLAYERS; ++p )
++	{
++		const auto& q = wrQuests[p];
++		out += std::to_string(q.type) + "," + std::to_string(q.need) + "," + std::to_string(q.have) + "," + std::to_string(q.gold) + ";";
++	}
++	return out;
++}
++
++void WR::questsFromString(const std::string& s)
++{
++	if ( getenv("WR_TEST_QUEST") || getenv("WR_TEST_LOADSAVE") )
++	{
++		printlog("[WR TEST] quests loaded from the save: %s", s.c_str());
++	}
++	questsReset();
++	int p = 0;
++	size_t pos = 0;
++	while ( p < MAXPLAYERS && pos < s.size() )
++	{
++		const size_t end = s.find(';', pos);
++		const std::string rec = s.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
++		int t = -1, n = 0, h = 0, g = 0;
++		if ( sscanf(rec.c_str(), "%d,%d,%d,%d", &t, &n, &h, &g) == 4 && t >= -1 && t < NUMMONSTERS )
++		{
++			wrQuests[p] = { t, n, h, g };
++		}
++		++p;
++		if ( end == std::string::npos ) { break; }
++		pos = end + 1;
++	}
++}
++
++void WR::questOnKill(int player, int type)
++{
++	if ( player < 0 || player >= MAXPLAYERS || !stats[player] )
++	{
++		return;
++	}
++	auto& q = wrQuests[player];
++	if ( q.type < 0 || q.type != type || q.have >= q.need )
++	{
++		return;
++	}
++	++q.have;
++	const Uint32 gold = makeColorRGB(255, 215, 90);
++	if ( q.have < q.need )
++	{
++		messagePlayerColor(player, MESSAGE_INTERACTION, gold, "Quest: %d of %d %s slain.", q.have, q.need,
++			wrSpeciesName(type, true).c_str());
++		return;
++	}
++	messagePlayerColor(player, MESSAGE_INTERACTION, gold, "Quest complete: %d %s slain. The elder's reward: %d gold and a potion.",
++		q.need, wrSpeciesName(type, true).c_str(), q.gold);
++	wrGiveGold(player, q.gold);
++	itemPickup(player, newItem(POTION_HEALING, EXCELLENT, 0, 1, local_rng.rand(), true, nullptr));
++	q = WRQuest();
++}
++
++bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
++{
++	if ( !villager || !vs || player < 0 || player >= MAXPLAYERS )
++	{
++		return false;
++	}
++	const std::string role = vs->getAttribute("wr_villager");
++	if ( role.empty() )
++	{
++		return false; // not a villager: Barony's normal recruiting
++	}
++	villager->lookAtEntity(*players[player]->entity);
++	if ( role != "elder" )
++	{
++		wrSay(player, villager, wrRumours[local_rng.rand() % (sizeof(wrRumours) / sizeof(wrRumours[0]))]);
++		return true;
++	}
++	auto& q = wrQuests[player];
++	char text[256];
++	if ( q.type >= 0 )
++	{
++		snprintf(text, sizeof(text), "You've slain %d of %d %s. Keep at it, and the reward is yours.", q.have, q.need,
++			wrSpeciesName(q.type, true).c_str());
++		wrSay(player, villager, text);
++		return true;
++	}
++	// the most common hostile species on this floor
++	std::map<int, int> counts;
++	Entity* p = players[player]->entity;
++	for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++	{
++		Entity* c = (Entity*)n->element;
++		Stat* cs = c ? c->getStats() : nullptr;
++		if ( cs && c->behavior == &actMonster && c != villager && c->checkEnemy(p) && cs->type != SHOPKEEPER
++			&& cs->getAttribute("wr_villager").empty() )
++		{
++			++counts[cs->type];
++		}
++	}
++	int best = -1, bestCount = 0;
++	for ( auto& kv : counts )
++	{
++		if ( kv.second > bestCount ) { best = kv.first; bestCount = kv.second; }
++	}
++	if ( best < 0 )
++	{
++		wrSay(player, villager, "All is quiet, for now. Stay safe, traveller.");
++		return true;
++	}
++	q.type = best;
++	q.need = std::min(6, std::max(3, bestCount));
++	q.have = 0;
++	q.gold = 20 + 8 * std::max(1, currentlevel);
++	snprintf(text, sizeof(text), "The %s are a plague on us. Slay %d of them, anywhere you find them, and %d gold is yours.",
++		wrSpeciesName(best, true).c_str(), q.need, q.gold);
++	wrSay(player, villager, text);
++	messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(255, 215, 90), "New quest: slay %d %s (%d gold).",
++		q.need, wrSpeciesName(best, true).c_str(), q.gold);
++	return true;
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 378644cf..ffe4a679 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -131,6 +131,11 @@ namespace WR
+ 	// Clicking a hostile ordinary human: Leadership + CHR check to talk them down (pacified for a while). True if they
+ 	// stood down.
+ 	bool tryPersuade(int player, Entity* monster, Stat* monsterStats);
++	// Villagers (tagged wr_villager) talk instead of joining: the elder gives a quest, others share rumours.
++	bool villagerTalk(int player, Entity* villager, Stat* villagerStats);
++	void questOnKill(int player, int monsterType);    // server: count a kill toward player's quest
++	std::string questsToString();                     // saved with the game (scores.cpp)
++	void questsFromString(const std::string& s);
+ 	// Shows an existing chance roll truthfully as a d20: p = true pass chance, u = the engine's draw in [0,1).
+ 	void presentRoll(int player, double p, double u, bool passed, const char* label, const char* what, int dc, const char* note);
+ 	bool sameAdventurerParty(Entity* a, Entity* b);
+-- 
+2.55.0
+

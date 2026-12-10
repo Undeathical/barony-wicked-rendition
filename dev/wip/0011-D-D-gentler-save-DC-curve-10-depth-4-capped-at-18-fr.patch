@@ -1,0 +1,27 @@
+From 0d5e61e905f9c14282cc16ae857b4309b5619211 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 03:52:36 -0600
+Subject: D&D: gentler save DC curve, 10 + depth/4 capped at 18 (from Cloud's
+ review)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index c7784f6e..571f406e 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -2552,7 +2552,7 @@ int WR::savingThrow(Entity* entity, Stat* stats, int effect)
+ 	}
+ 	const int score = stat == 0 ? entity->getCON() : (stat == 1 ? entity->getINT() : entity->getDEX());
+ 	const int mod = std::max(-2, score / 3);
+-	const int dc = 12 + std::max(0, currentlevel) / 3;
++	const int dc = std::min(18, 10 + std::max(0, currentlevel) / 4); // 12 around depth 10, 17 at depth 30 (Cloud review)
+ 	const int roll = 1 + local_rng.rand() % 20;
+ 	const int result = roll == 20 ? 2 : (roll != 1 && roll + mod >= dc ? 1 : 0);
+ 	if ( *cvar_wrDice > 0 )
+-- 
+2.55.0
+

@@ -1,0 +1,97 @@
+From f38cdad477086471255738bb60204fd57525d254 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 00:48:38 -0600
+Subject: D&D: saving throws for players against poison, bleeding, paralysis,
+ sleep, confusion, fear and slow (d20 + stat/3 vs DC 12+depth/3; success
+ halves, natural 20 avoids), shown in the combat log
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp | 13 +++++++++++++
+ src/wicked.cpp | 35 +++++++++++++++++++++++++++++++++++
+ src/wicked.hpp |  3 +++
+ 3 files changed, 51 insertions(+)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index ad0f7d77..47692a0e 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -25128,6 +25128,19 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
+ 	{
+ 		return false; // Wicked Rendition port: mini-boss gear (yeti mantle, bloodstone amulet, foreman's goggles)
+ 	}
++	if ( effectStrength > 0 && behavior == &actPlayer && multiplayer != CLIENT && !myStats->getEffectActive(effect) )
++	{
++		// Wicked Rendition port: D&D-style saving throw for players (success halves, natural 20 avoids)
++		const int save = WR::savingThrow(this, myStats, effect);
++		if ( save == 2 )
++		{
++			return false;
++		}
++		if ( save == 1 && duration > 1 )
++		{
++			duration = std::max(1, duration / 2);
++		}
++	}
+ 	if ( effectStrength > 0 )
+ 	{
+ 		switch ( effect )
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 37809e44..b060694b 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -2134,3 +2134,38 @@ void WR::logD20(Entity* attacker, Entity* defender, int roll, int dodgeDC, bool
+ 			nameOf(attacker).c_str(), outcome.c_str());
+ 	}
+ }
++
++int WR::savingThrow(Entity* entity, Stat* stats, int effect)
++{
++	// which effects allow a save, and against which stat (blindness is left out: blindfolds use it on purpose)
++	int stat = -1;
++	const char* what = "";
++	switch ( effect )
++	{
++		case EFF_POISONED: stat = 0; what = "poison"; break;
++		case EFF_BLEEDING: stat = 0; what = "bleeding"; break;
++		case EFF_PARALYZED: stat = 0; what = "paralysis"; break;
++		case EFF_ASLEEP: stat = 1; what = "sleep"; break;
++		case EFF_CONFUSED: stat = 1; what = "confusion"; break;
++		case EFF_FEAR: stat = 1; what = "fear"; break;
++		case EFF_SLOW: stat = 2; what = "slow"; break;
++		default: return -1;
++	}
++	if ( !entity || !stats )
++	{
++		return -1;
++	}
++	const int score = stat == 0 ? entity->getCON() : (stat == 1 ? entity->getINT() : entity->getDEX());
++	const int mod = std::max(-2, score / 3);
++	const int dc = 12 + std::max(0, currentlevel) / 3;
++	const int roll = 1 + local_rng.rand() % 20;
++	const int result = roll == 20 ? 2 : (roll != 1 && roll + mod >= dc ? 1 : 0);
++	if ( *cvar_wrDice )
++	{
++		static const char* const statName[3] = { "CON", "INT", "DEX" };
++		messagePlayerColor(entity->skill[2], MESSAGE_COMBAT, makeColorRGB(170, 170, 170),
++			"[d20 save: %d %+d %s vs DC %d] %s: %s", roll, mod, statName[stat], dc, what,
++			result == 2 ? "avoided!" : (result == 1 ? "saved, half as long" : "failed"));
++	}
++	return result;
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index d2ef7fcc..071b3499 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -120,5 +120,8 @@ namespace WR
+ 	void livingWorldReset(); // called whenever a level is built, including reloading a save of the same level
+ 	// Visible d20 for a player-involved melee swing: roll (1-20), dodge DC (0 = no dodge roll), missed or not.
+ 	void logD20(Entity* attacker, Entity* defender, int roll, int dodgeDC, bool miss);
++	// Saving throw for a player against a harmful effect: 0 failed, 1 saved (half duration), 2 natural 20 (avoided),
++	// -1 not a saveable effect.
++	int savingThrow(Entity* entity, Stat* stats, int effect);
+ 	bool sameAdventurerParty(Entity* a, Entity* b);
+ }
+-- 
+2.55.0
+

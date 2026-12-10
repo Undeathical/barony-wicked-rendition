@@ -1,0 +1,468 @@
+From 4d8dfd49849303008d504739da84c6a7d6553b75 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 02:48:04 -0600
+Subject: D&D: short and long rests at beds (co-op: everyone clicks the same
+ bed; long once and short twice per floor; heal over time, cures, hunger cost;
+ no rest with enemies near; interruption roll lower near villagers and with
+ followers on watch, wakes the party before monsters arrive); WR_TEST_REST
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/actgeneral.cpp |   3 +
+ src/wicked.cpp     | 364 ++++++++++++++++++++++++++++++++++++++++++++-
+ src/wicked.hpp     |   4 +
+ 3 files changed, 370 insertions(+), 1 deletion(-)
+
+diff --git a/src/actgeneral.cpp b/src/actgeneral.cpp
+index b5a4f803..c53e3ea2 100644
+--- a/src/actgeneral.cpp
++++ b/src/actgeneral.cpp
+@@ -24,6 +24,7 @@
+ #include "scores.hpp"
+ #include "mod_tools.hpp"
+ #include "paths.hpp"
++#include "wicked.hpp"
+ 
+ /*-------------------------------------------------------------------------------
+ 
+@@ -304,6 +305,7 @@ void Entity::actFurniture()
+ 								break;
+ 							case FURNITURE_BED:
+ 								messagePlayer(i, MESSAGE_INTERACTION, Language::get(2493));
++								WR::restOnBed(i, this); // Wicked Rendition port: short and long rests
+ 								break;
+ 							case FURNITURE_BUNKBED:
+ 								if ( i == 0 || i == 2 )
+@@ -314,6 +316,7 @@ void Entity::actFurniture()
+ 								{
+ 									messagePlayer(i, MESSAGE_INTERACTION, Language::get(2495));
+ 								}
++								WR::restOnBed(i, this);
+ 								break;
+ 							case FURNITURE_PODIUM:
+ 								messagePlayer(i, MESSAGE_INTERACTION, Language::get(2496));
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index e801202c..c7784f6e 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -939,6 +939,50 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_REST") && getenv("WR_TEST_REST")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: hurt player 1, then rest at the level's first bed; report HP/MP before and after
++			static int stage = 0;
++			static Uint32 at = 0;
++			if ( !at ) { at = ticks; }
++			if ( stage == 0 && ticks - at > TICKS_PER_SECOND * 6 )
++			{
++				stage = 4; // hurt first; sleep ends on damage taken in the same tick, so rest 2 s later
++				godmode = false;
++				players[0]->entity->setHP(std::max(1, stats[0]->MAXHP / 4));
++				players[0]->entity->setMP(0);
++			}
++			else if ( stage == 4 && ticks - at > TICKS_PER_SECOND * 8 )
++			{
++				stage = 1;
++				Entity* bed = nullptr;
++				for ( node_t* n = map.entities ? map.entities->first : nullptr; n && !bed; n = n->next )
++				{
++					Entity* e = (Entity*)n->element;
++					if ( e && e->behavior == &actFurniture && (e->furnitureType == FURNITURE_BED || e->furnitureType == FURNITURE_BUNKBED) )
++					{
++						bed = e;
++					}
++				}
++				printlog("[WR TEST] rest: godmode %d, bed %s, before HP %d/%d MP %d/%d", (int)godmode, bed ? "found" : "NOT found", stats[0]->HP,
++					stats[0]->MAXHP, stats[0]->MP, stats[0]->MAXMP);
++				if ( bed )
++				{
++					restOnBed(0, bed);
++				}
++			}
++			else if ( stage == 1 && (ticks - at) % (TICKS_PER_SECOND * 3) == 0 && ticks - at < TICKS_PER_SECOND * 40 )
++			{
++				printlog("[WR TEST] rest: t+%ds HP %d MP %d asleep %d", (int)((ticks - at) / TICKS_PER_SECOND) - 8, stats[0]->HP,
++					stats[0]->MP, (int)stats[0]->getEffectActive(EFF_ASLEEP));
++			}
++			else if ( stage == 1 && ticks - at > TICKS_PER_SECOND * 40 )
++			{
++				stage = 2;
++				printlog("[WR TEST] rest: after HP %d/%d MP %d/%d asleep %d", stats[0]->HP, stats[0]->MAXHP, stats[0]->MP,
++					stats[0]->MAXMP, (int)stats[0]->getEffectActive(EFF_ASLEEP));
++			}
++		}
+ 		if ( getenv("WR_TEST_QUEST") && getenv("WR_TEST_QUEST")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: talk to the elder and another villager, then slay the quest's monsters (credited via awardXP)
+@@ -2251,6 +2295,8 @@ namespace
+ {
+ }
+ 
++namespace WR { void restLevelReset(); void restTick(); }
++
+ void WR::livingWorldReset()
+ {
+ 	++wrLevelGeneration;
+@@ -2263,6 +2309,7 @@ void WR::livingWorldReset()
+ 	wrParties.clear();
+ 	wrTraders.clear();
+ 	wrNextTrip.clear();
++	WR::restLevelReset();
+ }
+ 
+ void WR::livingWorldTick()
+@@ -2299,6 +2346,7 @@ void WR::livingWorldTick()
+ 	wrPartyJoins();
+ 	wrWanderParties();
+ 	wrClericTick();
++	WR::restTick();
+ 	wrTraderTick();
+ 	wrNameVillagers();
+ 	if ( const char* t = getenv("WR_TEST_LIVING") )
+@@ -2498,7 +2546,7 @@ int WR::savingThrow(Entity* entity, Stat* stats, int effect)
+ 		case EFF_SLOW: stat = 2; what = "slow"; break;
+ 		default: return -1;
+ 	}
+-	if ( !entity || !stats )
++	if ( !entity || !stats || WR::restSleeping )
+ 	{
+ 		return -1;
+ 	}
+@@ -2824,3 +2872,317 @@ int WR::kitDamage(Entity* attacker, Stat* as, Entity* target, int damage)
+ 	}
+ 	return damage;
+ }
++
++// ---- D&D: short and long rests -----------------------------------------------------------------------------
++bool WR::restSleeping = false;
++namespace
++{
++	enum { REST_IDLE, REST_PROPOSED, REST_RESTING };
++	struct WRRest
++	{
++		int state = REST_IDLE;
++		Uint32 bed = 0;
++		bool longRest = false;
++		Uint32 expires = 0, start = 0, lastSlice = 0, interruptAt = 0;
++		int duration = 0;     // ticks
++		int mask = 0;         // players taking part
++		bool interruptChecked = false;
++	};
++	WRRest wrRest;
++	int wrShortRestsUsed = 0, wrLongRestsUsed = 0;
++
++	bool wrRestFloorAllowed()
++	{
++		static const char* const no[] = { "Hell Boss", "Sanctum", "Abyss Boss", "Boss", "Boss2", "The Minotaur Maze",
++			"Walk to the Fallen One" };
++		for ( const char* n : no )
++		{
++			if ( !strcmp(map.name, n) ) { return false; }
++		}
++		return true;
++	}
++
++	void wrRestAll(const char* fmt, const char* name)
++	{
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			if ( !client_disconnected[i] && players[i] && players[i]->entity )
++			{
++				messagePlayerColor(i, MESSAGE_INTERACTION, makeColorRGB(160, 200, 255), fmt, name);
++			}
++		}
++	}
++
++	bool wrLivingPlayer(int i)
++	{
++		return i >= 0 && i < MAXPLAYERS && !client_disconnected[i] && players[i] && players[i]->entity && stats[i] && stats[i]->HP > 0;
++	}
++
++	// an awake hostile within 14 tiles of the bed, or one already hunting a player
++	bool wrEnemiesNear(Entity* bed)
++	{
++		for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++		{
++			Entity* c = (Entity*)n->element;
++			Stat* cs = c ? c->getStats() : nullptr;
++			if ( !cs || c->behavior != &actMonster || cs->HP <= 0 || cs->getEffectActive(EFF_ASLEEP) )
++			{
++				continue;
++			}
++			for ( int i = 0; i < MAXPLAYERS; ++i )
++			{
++				if ( !wrLivingPlayer(i) || !c->checkEnemy(players[i]->entity) ) { continue; }
++				const real_t dx = c->x - bed->x, dy = c->y - bed->y;
++				if ( dx * dx + dy * dy < 224 * 224 || c->monsterTarget == players[i]->entity->getUID() )
++				{
++					return true;
++				}
++			}
++		}
++		return false;
++	}
++
++	void wrWake(int i)
++	{
++		stats[i]->clearEffect(EFF_ASLEEP);
++		stats[i]->EFFECTS_TIMERS[EFF_ASLEEP] = 0;
++		serverUpdateEffects(i);
++	}
++
++	// HP/MP for one second of rest (a share of the total), for the player and followers in range
++	void wrRestSlice(int i, real_t share)
++	{
++		const real_t hpPart = wrRest.longRest ? 1.0 : 0.35, mpPart = wrRest.longRest ? 1.0 : 0.5;
++		Entity* p = players[i]->entity;
++		const int hp = std::max(1, (int)std::ceil(stats[i]->MAXHP * hpPart * share));
++		const int mp = std::max(0, (int)std::ceil(stats[i]->MAXMP * mpPart * share));
++		p->modHP(hp);
++		p->modMP(mp);
++		for ( node_t* n = stats[i]->FOLLOWERS.first; n; n = n->next )
++		{
++			Entity* f = uidToEntity(*((Uint32*)n->element));
++			Stat* fs = f ? f->getStats() : nullptr;
++			if ( fs && fs->HP > 0 )
++			{
++				f->modHP(std::max(1, (int)std::ceil(fs->MAXHP * hpPart * share)));
++				f->modMP(std::max(0, (int)std::ceil(fs->MAXMP * mpPart * share)));
++				serverUpdateAllyHP(i, f->getUID(), fs->HP, fs->MAXHP);
++			}
++		}
++	}
++
++	void wrRestInterrupt(Entity* bed)
++	{
++		const int count = std::min(5, 2 + currentlevel / 6);
++		int spawned = 0;
++		for ( int k = 0; k < count; ++k )
++		{
++			real_t x = 0, y = 0;
++			if ( !wrRandomOpenSpot(10, x, y) ) { continue; }
++			Entity* m = summonMonster(static_cast<Monster>(monsterCurve(currentlevel)), x, y);
++			if ( !m ) { continue; }
++			++spawned;
++			if ( bed && m->monsterSetPathToLocation((int)(bed->x / 16), (int)(bed->y / 16), 1, GeneratePathTypes::GENERATE_PATH_IDLE_WALK) )
++			{
++				m->monsterState = MONSTER_STATE_HUNT;
++				serverUpdateEntitySkill(m, 0);
++			}
++		}
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) )
++			{
++				wrWake(i);
++				messagePlayerColor(i, MESSAGE_INTERACTION, makeColorRGB(255, 120, 80), "Something stirs in the dark. You wake with a start!");
++			}
++		}
++		printlog("[WR] rest interrupted: %d monsters on their way", spawned);
++	}
++
++	void wrCureAfterRest(int i)
++	{
++		Entity* p = players[i]->entity;
++		static const int shortCures[] = { EFF_BLEEDING, EFF_POISONED };
++		static const int longCures[] = { EFF_BLEEDING, EFF_POISONED, EFF_CONFUSED, EFF_SLOW, EFF_FEAR,
++			EFF_BLIND, EFF_PARALYZED, EFF_DRUNK };
++		const int* list = wrRest.longRest ? longCures : shortCures;
++		const int n = wrRest.longRest ? (int)(sizeof(longCures) / sizeof(int)) : (int)(sizeof(shortCures) / sizeof(int));
++		for ( int k = 0; k < n; ++k )
++		{
++			stats[i]->clearEffect(list[k]);
++			stats[i]->EFFECTS_TIMERS[list[k]] = 0;
++		}
++		serverUpdateEffects(i);
++		if ( svFlags & SV_FLAG_HUNGER )
++		{
++			stats[i]->HUNGER = std::max(0, stats[i]->HUNGER - (wrRest.longRest ? 250 : 60));
++			serverUpdateHunger(i);
++		}
++		(void)p;
++	}
++
++	void wrStartRest()
++	{
++		wrRest.state = REST_RESTING;
++		wrRest.start = wrRest.lastSlice = ticks;
++		wrRest.duration = TICKS_PER_SECOND * (wrRest.longRest ? 25 : 8);
++		wrRest.interruptChecked = false;
++		wrRest.interruptAt = ticks + wrRest.duration * (30 + local_rng.rand() % 61) / 100;
++		(wrRest.longRest ? wrLongRestsUsed : wrShortRestsUsed)++;
++		WR::restSleeping = true;
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) )
++			{
++				players[i]->entity->setEffect(EFF_ASLEEP, true, wrRest.duration + TICKS_PER_SECOND, true);
++			}
++		}
++		WR::restSleeping = false;
++		wrRestAll(wrRest.longRest ? "%s: the party settles in for a long rest." : "%s: the party takes a short rest.", "Rest");
++	}
++}
++
++void WR::restLevelReset()
++{
++	wrRest = WRRest();
++	wrShortRestsUsed = wrLongRestsUsed = 0;
++}
++
++void WR::restOnBed(int player, Entity* bed)
++{
++	if ( multiplayer == CLIENT || !bed || !wrLivingPlayer(player) )
++	{
++		return;
++	}
++	if ( wrRest.state == REST_RESTING )
++	{
++		return;
++	}
++	if ( !wrRestFloorAllowed() )
++	{
++		messagePlayer(player, MESSAGE_INTERACTION, "This is no place to rest.");
++		return;
++	}
++	if ( wrEnemiesNear(bed) && !(getenv("WR_TEST_REST") && strstr(getenv("WR_TEST_REST"), "safe")) )
++	{
++		messagePlayer(player, MESSAGE_INTERACTION, "You can't rest with enemies nearby.");
++		return;
++	}
++	if ( wrRest.state == REST_PROPOSED && wrRest.bed == bed->getUID() && ticks < wrRest.expires )
++	{
++		wrRest.mask |= 1 << player;
++	}
++	else
++	{
++		const bool longRest = wrLongRestsUsed < 1;
++		if ( !longRest && wrShortRestsUsed >= 2 )
++		{
++			messagePlayer(player, MESSAGE_INTERACTION, "You're too restless to sleep again on this floor.");
++			return;
++		}
++		wrRest = WRRest();
++		wrRest.state = REST_PROPOSED;
++		wrRest.bed = bed->getUID();
++		wrRest.longRest = longRest;
++		wrRest.expires = ticks + TICKS_PER_SECOND * 15;
++		wrRest.mask = 1 << player;
++		int others = 0;
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			others += (i != player && wrLivingPlayer(i)) ? 1 : 0;
++		}
++		if ( others )
++		{
++			wrRestAll(longRest ? "%s proposes a long rest. Click the same bed within 15 seconds to join."
++				: "%s proposes a short rest. Click the same bed within 15 seconds to join.", stats[player]->name);
++		}
++	}
++	// everyone living and connected has agreed: start
++	bool all = true;
++	for ( int i = 0; i < MAXPLAYERS; ++i )
++	{
++		all = all && (!wrLivingPlayer(i) || (wrRest.mask & (1 << i)));
++	}
++	if ( all )
++	{
++		wrStartRest();
++	}
++}
++
++void WR::restTick()
++{
++	if ( wrRest.state == REST_PROPOSED && ticks >= wrRest.expires )
++	{
++		wrRestAll("%s: not everyone came to the bed, so nobody rests.", "Rest");
++		wrRest.state = REST_IDLE;
++		return;
++	}
++	if ( wrRest.state != REST_RESTING )
++	{
++		return;
++	}
++	Entity* bed = uidToEntity(wrRest.bed);
++	// woken early (damage, free action...)? stop here; what was already recovered stays
++	for ( int i = 0; i < MAXPLAYERS; ++i )
++	{
++		if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) && !stats[i]->getEffectActive(EFF_ASLEEP) )
++		{
++			wrRestAll("%s: the rest was cut short.", "Rest");
++			wrRest.state = REST_IDLE;
++			return;
++		}
++	}
++	if ( !wrRest.interruptChecked && ticks >= wrRest.interruptAt )
++	{
++		wrRest.interruptChecked = true;
++		int chance = 10 + (currentlevel * 3) / 2 + (wrRest.longRest ? 15 : 0);
++		int guards = 0;
++		bool villager = false;
++		for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++		{
++			Entity* c = (Entity*)n->element;
++			Stat* cs = c ? c->getStats() : nullptr;
++			if ( !cs || !bed ) { continue; }
++			const real_t dx = c->x - bed->x, dy = c->y - bed->y, d2 = dx * dx + dy * dy;
++			villager = villager || (!cs->getAttribute("wr_villager").empty() && d2 < 160 * 160);
++			if ( cs->leader_uid && !cs->getEffectActive(EFF_ASLEEP) && d2 < 128 * 128 ) { ++guards; }
++		}
++		chance -= villager ? 25 : 0;           // an inn, or a village bed: much safer
++		chance -= std::min(15, guards * 5);    // followers keeping watch
++		chance = std::max(5, std::min(70, chance));
++		if ( getenv("WR_TEST_REST") && strstr(getenv("WR_TEST_REST"), "interrupt") ) { chance = 100; }
++		const int roll = local_rng.rand() % 100;
++		printlog("[WR] rest: interruption chance %d%%, roll %d", chance, roll);
++		if ( roll < chance )
++		{
++			wrRestInterrupt(bed);
++			wrRest.state = REST_IDLE;
++			return;
++		}
++	}
++	if ( ticks - wrRest.lastSlice >= TICKS_PER_SECOND )
++	{
++		wrRest.lastSlice = ticks;
++		const real_t share = (real_t)TICKS_PER_SECOND / wrRest.duration;
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) ) { wrRestSlice(i, share); }
++		}
++		serverUpdatePlayerStats();
++	}
++	if ( ticks - wrRest.start >= (Uint32)wrRest.duration )
++	{
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) )
++			{
++				wrCureAfterRest(i);
++				wrWake(i);
++				messagePlayerColor(i, MESSAGE_INTERACTION, makeColorRGB(160, 200, 255),
++					wrRest.longRest ? "You wake fully rested." : "You feel a little better after the rest.");
++			}
++		}
++		serverUpdatePlayerStats();
++		wrRest.state = REST_IDLE;
++	}
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 95712587..534e78a4 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -135,6 +135,10 @@ namespace WR
+ 	bool villagerTalk(int player, Entity* villager, Stat* villagerStats);
+ 	// Adventurer kits (fighter 1, cleric 2, rogue 3, wizard 4 in MISC_FLAGS[31] bits 0-3 of non-player Stats).
+ 	int kitOf(const Stat* stats);
++	// Rests: clicking a bed proposes a rest (long if the party has one left this floor, else short); every
++	// living player clicks the same bed to agree. Server only; restTick runs from livingWorldTick.
++	void restOnBed(int player, Entity* bed);
++	extern bool restSleeping; // true while a rest puts players to sleep (no saving throw)
+ 	int kitACBonus(Stat* stats);                                          // fighter: Shield Wall
+ 	int kitDamage(Entity* attacker, Stat* attackerStats, Entity* target, int damage); // fighter, rogue
+ 	void questOnKill(int player, int monsterType);    // server: count a kill toward player's quest
+-- 
+2.55.0
+

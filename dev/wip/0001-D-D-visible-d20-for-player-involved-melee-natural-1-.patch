@@ -1,0 +1,164 @@
+From e4ecc0411ef64922b21bf5958d64c61a1c7e749a Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 00:42:20 -0600
+Subject: D&D: visible d20 for player-involved melee (natural 1 fumbles,
+ natural 20 crits for +50%, dodge odds shown as a d20 target); /wr_dice to
+ hide; WR_TEST_ATTACK
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp | 25 ++++++++++++++++++++
+ src/wicked.cpp | 63 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/wicked.hpp |  2 ++
+ 3 files changed, 90 insertions(+)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index 240f2d0e..ad0f7d77 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -11837,6 +11837,8 @@ void Entity::attack(int pose, int charge, Entity* target)
+ 		bool flail = myStats->weapon && myStats->weapon->type == STEEL_FLAIL && !shapeshifted;
+ 		bool miss = false;
+ 		bool guard = false;
++		int wrD20 = 0;   // Wicked Rendition port: visible d20 (player-involved melee only)
++		int wrDodgeDC = 0;
+ 		int strikeRange = STRIKERANGE;
+ 		// normal attacks
+ 		if ( target == nullptr )
+@@ -12033,6 +12035,13 @@ void Entity::attack(int pose, int charge, Entity* target)
+ 							{
+ 								miss = players[hit.entity->skill[2]]->mechanics.rollRngProc(Player::PlayerMechanics_t::RngRollTypes::RNG_ROLL_EVASION, baseChance);
+ 							}
++							else if ( player >= 0 )
++							{
++								// Wicked Rendition port: the same odds on a d20 (5% steps): dodged on a roll <= DC
++								wrDodgeDC = std::min(19, std::max(1, (baseChance + 4) / 5));
++								wrD20 = 1 + local_rng.rand() % 20;
++								miss = wrD20 <= wrDodgeDC;
++							}
+ 							else
+ 							{
+ 								miss = local_rng.rand() % 100 < baseChance;
+@@ -12049,6 +12058,18 @@ void Entity::attack(int pose, int charge, Entity* target)
+ 					}
+ 				}
+ 
++				if ( !guard && (player >= 0 || hit.entity->behavior == &actPlayer) )
++				{
++					if ( !wrD20 )
++					{
++						wrD20 = 1 + local_rng.rand() % 20;
++					}
++					if ( wrD20 == 1 )
++					{
++						miss = true; // natural 1: fumble
++					}
++					WR::logD20(this, hit.entity, wrD20, wrDodgeDC, miss);
++				}
+ 				if ( miss || guard )
+ 				{
+ 					if ( !hit.entity->isUntargetableBat() )
+@@ -13379,6 +13400,10 @@ void Entity::attack(int pose, int charge, Entity* target)
+ 					{
+ 						damage = std::max(0, damage);
+ 					}
++					if ( wrD20 == 20 )
++					{
++						damage = std::max(damage + 1, damage * 3 / 2); // Wicked Rendition port: natural 20, critical hit
++					}
+ 
+ 					if ( myStats->type == GREMLIN )
+ 					{
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index a72f00d3..37809e44 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -937,6 +937,30 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_ATTACK") && getenv("WR_TEST_ATTACK")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: face the nearest monster and swing once a second
++			static Uint32 lastSwing = 0;
++			Entity* p = players[0]->entity;
++			if ( ticks - lastSwing > TICKS_PER_SECOND )
++			{
++				lastSwing = ticks;
++				Entity* best = nullptr;
++				real_t bestDist = 1e9;
++				for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++				{
++					Entity* c = (Entity*)n->element;
++					if ( !c || c == p || c->behavior != &actMonster ) { continue; }
++					const real_t d = (c->x - p->x) * (c->x - p->x) + (c->y - p->y) * (c->y - p->y);
++					if ( d < bestDist ) { bestDist = d; best = c; }
++				}
++				if ( best && bestDist < 40 * 40 )
++				{
++					p->yaw = atan2(best->y - p->y, best->x - p->x);
++					p->attack(1, 0, nullptr);
++				}
++			}
++		}
+ 		testKillTick();
+ 		static bool done = false;
+ 		static Uint32 startTick = 0;
+@@ -2071,3 +2095,42 @@ bool WR::sameAdventurerParty(Entity* a, Entity* b)
+ 	}
+ 	return false;
+ }
++
++// ---- D&D: visible d20 rolls ----------------------------------------------------------------------------------
++static ConsoleVariable<bool> cvar_wrDice("/wr_dice", true, "show d20 rolls for melee in the combat log");
++
++void WR::logD20(Entity* attacker, Entity* defender, int roll, int dodgeDC, bool miss)
++{
++	if ( !*cvar_wrDice || !attacker || !defender )
++	{
++		return;
++	}
++	auto nameOf = [](Entity* e) -> std::string {
++		Stat* st = e ? e->getStats() : nullptr;
++		if ( !st ) { return "it"; }
++		if ( e->behavior == &actPlayer ) { return st->name; }
++		return st->name[0] ? std::string(st->name) : getMonsterLocalizedName(st->type);
++	};
++	std::string outcome;
++	if ( roll == 20 && !miss ) { outcome = "critical hit!"; }
++	else if ( roll == 1 ) { outcome = "fumble, miss"; }
++	else if ( miss && dodgeDC ) { outcome = "dodged"; }
++	else if ( miss ) { outcome = "miss"; }
++	else { outcome = "hit"; }
++	char dc[32] = "";
++	if ( dodgeDC )
++	{
++		snprintf(dc, sizeof(dc), " (dodges on %d or less)", dodgeDC);
++	}
++	const Uint32 grey = makeColorRGB(170, 170, 170);
++	if ( attacker->behavior == &actPlayer )
++	{
++		messagePlayerColor(attacker->skill[2], MESSAGE_COMBAT, grey, "[d20: %d] vs %s%s: %s", roll,
++			nameOf(defender).c_str(), dc, outcome.c_str());
++	}
++	if ( defender->behavior == &actPlayer && defender != attacker )
++	{
++		messagePlayerColor(defender->skill[2], MESSAGE_COMBAT, grey, "[d20: %d] %s attacks you: %s", roll,
++			nameOf(attacker).c_str(), outcome.c_str());
++	}
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 7ecfe7e5..d2ef7fcc 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -118,5 +118,7 @@ namespace WR
+ 	// traders). Called every game tick.
+ 	void livingWorldTick();
+ 	void livingWorldReset(); // called whenever a level is built, including reloading a save of the same level
++	// Visible d20 for a player-involved melee swing: roll (1-20), dodge DC (0 = no dodge roll), missed or not.
++	void logD20(Entity* attacker, Entity* defender, int roll, int dodgeDC, bool miss);
+ 	bool sameAdventurerParty(Entity* a, Entity* b);
+ }
+-- 
+2.55.0
+

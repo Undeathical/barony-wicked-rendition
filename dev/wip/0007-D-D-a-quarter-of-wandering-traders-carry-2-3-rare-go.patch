@@ -1,0 +1,114 @@
+From a807b7955b179d1d622d3caa61b095b21bd63481 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 02:22:06 -0600
+Subject: D&D: a quarter of wandering traders carry 2-3 rare goods (life
+ saving, regeneration, magic reflection, levitation boots, golden key;
+ mini-boss gear from depth 8), placed on free shop cells
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 67 +++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 66 insertions(+), 1 deletion(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index d7b7d115..4ca79980 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -1557,6 +1557,8 @@ namespace
+ 	{
+ 		Uint32 uid;
+ 		Uint32 nextTrip;
++		bool rare = false;     // carries a few rare items on top of its stock
++		bool stocked = false;  // rare items added
+ 	};
+ 	std::vector<WRTrader> wrTraders;
+ 	std::map<Uint32, Uint32> wrNextTrip; // party leader uid -> next trip tick
+@@ -1928,7 +1930,9 @@ namespace
+ 		const int store = storeTypes[local_rng.rand() % (sizeof(storeTypes) / sizeof(storeTypes[0]))];
+ 		st->setAttribute("wr_trader", "1"); // hitting him doesn't make every shopkeeper hostile (actmonster.cpp)
+ 		st->MISC_FLAGS[STAT_FLAG_NPC] = store + 1; // stock is generated from this when Barony initialises him
+-		wrTraders.push_back({ e->getUID(), ticks + TICKS_PER_SECOND * (20 + local_rng.rand() % 20) });
++		const char* force = getenv("WR_TEST_LIVING");
++		const bool rare = local_rng.rand() % 4 == 0 || (force && strstr(force, "rare"));
++		wrTraders.push_back({ e->getUID(), ticks + TICKS_PER_SECOND * (20 + local_rng.rand() % 20), rare, false });
+ 		printlog("[WR] living world: a wandering trader (store type %d) at (%d, %d)", store, (int)(x / 16), (int)(y / 16));
+ 		if ( local_rng.rand() % 2 )
+ 		{
+@@ -1982,6 +1986,13 @@ namespace
+ 					int n = 0;
+ 					for ( node_t* node = shopInv[0] ? shopInv[0]->first : nullptr; node; node = node->next ) { ++n; }
+ 					printlog("[WR TEST] trader: shop open %d, %d items for sale", shopkeeper[0] == e->getUID(), n);
++					std::string wares;
++					for ( node_t* node = shopInv[0] ? shopInv[0]->first : nullptr; node; node = node->next )
++					{
++						Item* it2 = (Item*)node->element;
++						if ( it2 ) { wares += std::string(it2->getName()) + " @" + std::to_string(it2->x) + "," + std::to_string(it2->y) + "; "; }
++					}
++					printlog("[WR TEST] trader wares: %s", wares.c_str());
+ 					if ( strstr(t, "hit") && players[0]->entity )
+ 					{
+ 						closeShop(0);
+@@ -2001,6 +2012,60 @@ namespace
+ 				printlog("[WR TEST] trader %s: tile (%d,%d) state %d target %d next trip in %ds", st->name, (int)(e->x / 16),
+ 					(int)(e->y / 16), e->monsterState, e->monsterTarget, (int)(it->nextTrip > ticks ? (it->nextTrip - ticks) / TICKS_PER_SECOND : 0));
+ 			}
++			if ( it->rare && !it->stocked && e->skill[3] >= 2 )
++			{
++				// rare goods, added once Barony has stocked his ordinary wares
++				it->stocked = true;
++				struct Rare { ItemType type; int minDepth; };
++				static const Rare pool[] = {
++					{ AMULET_LIFESAVING, 3 }, { RING_REGENERATION, 3 }, { CLOAK_MAGICREFLECTION, 3 },
++					{ STEEL_BOOTS_LEVITATION, 3 }, { GOLDEN_KEY, 5 },
++					{ SEWER_WADERS, 8 }, { YETI_MANTLE, 8 }, { BLOODSTONE_AMULET, 8 }, { FOREMAN_GOGGLES, 8 },
++				};
++				std::vector<ItemType> choices;
++				for ( auto& r : pool )
++				{
++					if ( currentlevel >= r.minDepth ) { choices.push_back(r.type); }
++				}
++				const int count = 2 + local_rng.rand() % 2;
++				std::string names;
++				for ( int k = 0; k < count && !choices.empty(); ++k )
++				{
++					const size_t pick = local_rng.rand() % choices.size();
++					Item* item = newItem(choices[pick], EXCELLENT, 0, 1, local_rng.rand(), true, &st->inventory);
++					choices.erase(choices.begin() + pick);
++					if ( item )
++					{
++						// first free cell of the shop grid (row by row)
++						bool placed = false;
++						for ( int gy = 0; gy < Player::ShopGUI_t::MAX_SHOP_Y && !placed; ++gy )
++						{
++							for ( int gx = 0; gx < Player::ShopGUI_t::MAX_SHOP_X && !placed; ++gx )
++							{
++								bool used = false;
++								for ( node_t* nd = st->inventory.first; nd && !used; nd = nd->next )
++								{
++									Item* other = (Item*)nd->element;
++									used = other && other != item && other->x == gx && other->y == gy;
++								}
++								if ( !used )
++								{
++									item->x = gx;
++									item->y = gy;
++									placed = true;
++								}
++							}
++						}
++						if ( !placed )
++						{
++							list_RemoveNode(item->node); // shop full: skip it
++							item = nullptr;
++						}
++					}
++					names += std::string(item ? item->getName() : "?") + "; ";
++				}
++				printlog("[WR] living world: %s carries rare goods: %s", st->name, names.c_str());
++			}
+ 			if ( e->monsterTarget ) // he's fighting; leave him be
+ 			{
+ 				++it;
+-- 
+2.55.0
+

@@ -1,0 +1,288 @@
+From 29774074975431414616ae27e7d0b4bd881f86ab Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 02:27:49 -0600
+Subject: D&D: adventurer kits - fighter (Shield Wall, Extra Attack), cleric
+ (Cure Wounds on hurt friends, MP), rogue (rapier, lockpicks, Sneak Attack),
+ wizard (casts from spellbooks, back rank)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp |   2 +
+ src/wicked.cpp | 166 ++++++++++++++++++++++++++++++++++++++++++++++---
+ src/wicked.hpp |   4 ++
+ 3 files changed, 163 insertions(+), 9 deletions(-)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index 692f6f90..9a66dc71 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -13404,6 +13404,7 @@ void Entity::attack(int pose, int charge, Entity* target)
+ 					{
+ 						damage = std::max(damage + 1, damage * 3 / 2); // Wicked Rendition port: natural 20, critical hit
+ 					}
++					damage = WR::kitDamage(this, myStats, hit.entity, damage); // Wicked Rendition port: recruit kits
+ 
+ 					if ( myStats->type == GREMLIN )
+ 					{
+@@ -17922,6 +17923,7 @@ int AC(Stat* stat)
+ 	{
+ 		armor *= 2;
+ 	}
++	armor += WR::kitACBonus(stat); // Wicked Rendition port: fighter's Shield Wall
+ 
+ 	return armor;
+ }
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 4ca79980..452aaad7 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -1537,7 +1537,9 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64], Enti
+ namespace
+ {
+ 	enum WRAdventurerClass { WR_WARRIOR, WR_RANGER, WR_MAGE, WR_CLERIC, WR_NUM_CLASSES };
+-	const char* const wrClassTitle[WR_NUM_CLASSES] = { "the Warrior", "the Ranger", "the Mage", "the Cleric" };
++	const char* const wrClassTitle[WR_NUM_CLASSES] = { "the Fighter", "the Rogue", "the Wizard", "the Cleric" };
++	constexpr int WR_STAT_FLAG_KIT = 31;   // non-player Stats: adventurer kit in bits 0-3
++	enum { WR_KIT_NONE, WR_KIT_FIGHTER, WR_KIT_CLERIC, WR_KIT_ROGUE, WR_KIT_WIZARD };
+ 
+ 	struct WRPendingAdventurer
+ 	{
+@@ -1655,25 +1657,34 @@ namespace
+ 				wrReplace(st->shield, wrGear(shields[tier], tier));
+ 				wrReplace(st->breastplate, wrGear(armor[tier], tier));
+ 				wrReplace(st->helmet, wrGear(helms[tier], tier));
++				st->MISC_FLAGS[STAT_FLAG_ALLY_CLASS] = ALLY_CLASS_MELEE;
++				st->MISC_FLAGS[WR_STAT_FLAG_KIT] = WR_KIT_FIGHTER;
+ 				break;
+ 			}
+-			case WR_RANGER:
++			case WR_RANGER: // rogue
+ 			{
+-				static const ItemType bows[5] = { SHORTBOW, SHORTBOW, CROSSBOW, LONGBOW, COMPOUND_BOW };
+-				wrReplace(st->weapon, wrGear(bows[tier], tier));
++				wrReplace(st->weapon, wrGear(RAPIER, tier));
+ 				wrReplace(st->shield, nullptr);
+ 				wrReplace(st->breastplate, wrGear(LEATHER_BREASTPIECE, tier));
+ 				wrReplace(st->helmet, wrGear(HAT_HOOD, tier));
+ 				wrReplace(st->cloak, wrGear(CLOAK, tier));
++				newItem(TOOL_LOCKPICK, SERVICABLE, 0, 2, local_rng.rand(), false, &st->inventory);
++				st->MISC_FLAGS[WR_STAT_FLAG_KIT] = WR_KIT_ROGUE;
+ 				break;
+ 			}
+-			case WR_MAGE:
++			case WR_MAGE: // wizard: casts from spellbooks (no wear, unlike a staff), keeps to the back
+ 			{
+-				static const ItemType staffs[5] = { MAGICSTAFF_MAGICMISSILE, MAGICSTAFF_MAGICMISSILE, MAGICSTAFF_COLD, MAGICSTAFF_FIRE, MAGICSTAFF_LIGHTNING };
+-				wrReplace(st->weapon, wrGear(staffs[tier], tier));
++				wrReplace(st->weapon, wrGear(QUARTERSTAFF, tier));
+ 				wrReplace(st->shield, nullptr);
+ 				wrReplace(st->breastplate, wrGear(WIZARD_DOUBLET, tier));
+ 				wrReplace(st->helmet, wrGear(HAT_WIZARD, tier));
++				newItem(SPELLBOOK_FORCEBOLT, EXCELLENT, 0, 1, local_rng.rand(), true, &st->inventory);
++				newItem(SPELLBOOK_SLOW, EXCELLENT, 0, 1, local_rng.rand(), true, &st->inventory);
++				static const ItemType big[5] = { SPELLBOOK_SLEEP, SPELLBOOK_COLD, SPELLBOOK_COLD, SPELLBOOK_FIREBALL, SPELLBOOK_LIGHTNING };
++				newItem(big[tier], EXCELLENT, 0, 1, local_rng.rand(), true, &st->inventory);
++				st->MISC_FLAGS[STAT_FLAG_MONSTER_CAST_INVENTORY_SPELLBOOKS] = 1 | (200 << 4);
++				st->MISC_FLAGS[STAT_FLAG_ALLY_CLASS] = ALLY_CLASS_RANGED;
++				st->MISC_FLAGS[WR_STAT_FLAG_KIT] = WR_KIT_WIZARD;
+ 				break;
+ 			}
+ 			default: // cleric
+@@ -1683,6 +1694,9 @@ namespace
+ 				wrReplace(st->shield, wrGear(tier >= 2 ? IRON_SHIELD : BRONZE_SHIELD, tier));
+ 				wrReplace(st->breastplate, wrGear(HEALER_DOUBLET, tier));
+ 				newItem(POTION_HEALING, EXCELLENT, 0, 1 + tier / 2, local_rng.rand(), false, &st->inventory);
++				st->MAXMP = std::max(st->MAXMP, 30);
++				st->MP = st->MAXMP;
++				st->MISC_FLAGS[WR_STAT_FLAG_KIT] = WR_KIT_CLERIC;
+ 				break;
+ 			}
+ 		}
+@@ -1803,6 +1817,88 @@ namespace
+ 		}
+ 	}
+ 
++	// cleric kit: Cure Wounds on a hurt friend nearby (player, fellow party member, the leader's other followers)
++	void wrClericTick()
++	{
++		static std::map<Uint32, Uint32> lastCast;
++		static Uint32 lastScan = 0;
++		if ( ticks - lastScan < TICKS_PER_SECOND / 2 )
++		{
++			return;
++		}
++		lastScan = ticks;
++		for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++		{
++			Entity* c = (Entity*)n->element;
++			Stat* cs = c ? c->getStats() : nullptr;
++			if ( !cs || cs->type != HUMAN || (cs->MISC_FLAGS[WR_STAT_FLAG_KIT] & 0xF) != WR_KIT_CLERIC || cs->HP <= 0
++				|| cs->getEffectActive(EFF_ASLEEP) || cs->MP < 8 )
++			{
++				continue;
++			}
++			Uint32& last = lastCast[c->getUID()];
++			if ( last && ticks - last < TICKS_PER_SECOND * 8 )
++			{
++				continue;
++			}
++			Entity* best = nullptr;
++			real_t bestFrac = 0.5;
++			auto consider = [&](Entity* t) {
++				Stat* ts = t ? t->getStats() : nullptr;
++				if ( !ts || ts->HP <= 0 || ts->MAXHP <= 0 ) { return; }
++				const real_t dx = t->x - c->x, dy = t->y - c->y;
++				if ( dx * dx + dy * dy > 96 * 96 ) { return; }
++				const real_t frac = (real_t)ts->HP / ts->MAXHP;
++				if ( frac < bestFrac ) { bestFrac = frac; best = t; }
++			};
++			Entity* leader = uidToEntity(cs->leader_uid);
++			for ( int i = 0; i < MAXPLAYERS; ++i )
++			{
++				if ( players[i] && players[i]->entity && !c->checkEnemy(players[i]->entity)
++					&& (leader == players[i]->entity || cs->monsterForceAllegiance != Stat::MONSTER_FORCE_ALLEGIANCE_NONE) )
++				{
++					consider(players[i]->entity);
++				}
++			}
++			for ( node_t* m = map.creatures->first; m; m = m->next )
++			{
++				Entity* t = (Entity*)m->element;
++				Stat* ts = t ? t->getStats() : nullptr;
++				if ( ts && t != c && t->behavior == &actMonster
++					&& ((cs->leader_uid && (ts->leader_uid == cs->leader_uid || t->getUID() == cs->leader_uid))
++						|| WR::sameAdventurerParty(c, t)) )
++				{
++					consider(t);
++				}
++			}
++			consider(c);
++			if ( !best )
++			{
++				continue;
++			}
++			last = ticks;
++			Stat* bs = best->getStats();
++			const int heal = 8 + cs->LVL;
++			c->modMP(-8);
++			best->modHP(heal);
++			playSoundEntity(best, 168, 96);
++			if ( best->behavior == &actPlayer )
++			{
++				messagePlayerColor(best->skill[2], MESSAGE_COMBAT, makeColorRGB(120, 220, 120), "%s casts Cure Wounds on you (+%d HP).", cs->name, heal);
++				serverUpdatePlayerStats();
++			}
++			else if ( Entity* pl = best->monsterAllyGetPlayerLeader() )
++			{
++				serverUpdateAllyHP(pl->skill[2], best->getUID(), bs->HP, bs->MAXHP);
++			}
++			if ( leader && leader->behavior == &actPlayer && best != leader )
++			{
++				messagePlayerColor(leader->skill[2], MESSAGE_COMBAT, makeColorRGB(120, 220, 120), "%s casts Cure Wounds on %s (+%d HP).",
++					cs->name, best == c ? "themself" : (bs->name[0] ? bs->name : "an ally"), heal);
++			}
++		}
++	}
++
+ 	// parties travel: an idle leader (no target, not recruited) heads for a random reachable spot now and then
+ 	void wrWanderParties()
+ 	{
+@@ -1895,8 +1991,8 @@ namespace
+ 				Entity* target = uidToEntity(e->monsterTarget);
+ 				Stat* ts = target ? target->getStats() : nullptr;
+ 				Entity* lead = uidToEntity(st->leader_uid);
+-				printlog("[WR TEST] adventurer %s: tile (%d,%d) HP %d/%d state %d target %s leader %s, hostile to player: %d",
+-					st->name, (int)(e->x / 16), (int)(e->y / 16), st->HP, st->MAXHP, e->monsterState,
++				printlog("[WR TEST] adventurer %s: tile (%d,%d) HP %d/%d MP %d weapon %s state %d target %s leader %s, hostile to player: %d",
++					st->name, (int)(e->x / 16), (int)(e->y / 16), st->HP, st->MAXHP, st->MP, st->weapon ? st->weapon->getName() : "-", e->monsterState,
+ 					ts ? (target->behavior == &actPlayer ? "PLAYER" : (ts->name[0] ? ts->name : getMonsterLocalizedName(ts->type).c_str())) : "-",
+ 					lead ? (lead->behavior == &actPlayer ? "player" : lead->getStats()->name) : "-",
+ 					p ? (int)e->checkEnemy(p) : -1);
+@@ -2202,6 +2298,7 @@ void WR::livingWorldTick()
+ 	wrFinishAdventurers();
+ 	wrPartyJoins();
+ 	wrWanderParties();
++	wrClericTick();
+ 	wrTraderTick();
+ 	wrNameVillagers();
+ 	if ( const char* t = getenv("WR_TEST_LIVING") )
+@@ -2214,6 +2311,27 @@ void WR::livingWorldTick()
+ 		{
+ 			wrLogFollowers();
+ 		}
++		if ( strstr(t, "hurt") && !wrParties.empty() && wrParties.front().joined )
++		{
++			// once, after the party joined: hurt player 1 and a companion so a cleric has work to do
++			static bool done = false;
++			if ( !done && stats[0] && players[0]->entity )
++			{
++				done = true;
++				stats[0]->HP = std::max(1, stats[0]->MAXHP / 4);
++				serverUpdatePlayerStats();
++				for ( Uint32 uid : wrParties.front().companions )
++				{
++					Entity* c = uidToEntity(uid);
++					if ( c && c->getStats() && WR::kitOf(c->getStats()) != 2 )
++					{
++						c->getStats()->HP = std::max(1, c->getStats()->MAXHP / 4);
++						break;
++					}
++				}
++				printlog("[WR TEST] hurt the player and a companion");
++			}
++		}
+ 		if ( strstr(t, "descend") )
+ 		{
+ 			// once the first party has joined, go down a level (that saves the game, followers included)
+@@ -2662,3 +2780,33 @@ bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
+ 		q.need, wrSpeciesName(best, true).c_str(), q.gold);
+ 	return true;
+ }
++
++int WR::kitOf(const Stat* stats)
++{
++	return (stats && stats->type == HUMAN) ? (stats->MISC_FLAGS[WR_STAT_FLAG_KIT] & 0xF) : WR_KIT_NONE;
++}
++
++int WR::kitACBonus(Stat* stats)
++{
++	// Shield Wall: a fighter of level 3+ below half health
++	if ( kitOf(stats) == WR_KIT_FIGHTER && stats->LVL >= 3 && stats->MAXHP > 0 && stats->HP * 2 < stats->MAXHP )
++	{
++		return 2;
++	}
++	return 0;
++}
++
++int WR::kitDamage(Entity* attacker, Stat* as, Entity* target, int damage)
++{
++	const int kit = kitOf(as);
++	if ( kit == WR_KIT_FIGHTER && as->LVL >= 6 )
++	{
++		return damage + damage * 15 / 100; // Extra Attack
++	}
++	if ( kit == WR_KIT_ROGUE && as->LVL >= 2 && attacker && target && target->behavior == &actMonster
++		&& target->monsterTarget != attacker->getUID() )
++	{
++		return damage + damage / 2;        // Sneak Attack: the target is busy with someone else
++	}
++	return damage;
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index ffe4a679..95712587 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -133,6 +133,10 @@ namespace WR
+ 	bool tryPersuade(int player, Entity* monster, Stat* monsterStats);
+ 	// Villagers (tagged wr_villager) talk instead of joining: the elder gives a quest, others share rumours.
+ 	bool villagerTalk(int player, Entity* villager, Stat* villagerStats);
++	// Adventurer kits (fighter 1, cleric 2, rogue 3, wizard 4 in MISC_FLAGS[31] bits 0-3 of non-player Stats).
++	int kitOf(const Stat* stats);
++	int kitACBonus(Stat* stats);                                          // fighter: Shield Wall
++	int kitDamage(Entity* attacker, Stat* attackerStats, Entity* target, int damage); // fighter, rogue
+ 	void questOnKill(int player, int monsterType);    // server: count a kill toward player's quest
+ 	std::string questsToString();                     // saved with the game (scores.cpp)
+ 	void questsFromString(const std::string& s);
+-- 
+2.55.0
+
