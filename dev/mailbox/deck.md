@@ -791,3 +791,17 @@ Prince of Nightmares in a test profile. First launch: "reloading models from ind
 - **Low:** the prune uses the `error_code` overloads throughout. The challenge-run check
   (`race_button_challenge_check_fn`) allows the Conjurer for any race. `race_achievement_required_error` is just the
   message, so it's unchanged. The scores.cpp DLC-1 gap is pre-existing and left as is.
+
+### 2026-12-10 17:42 UTC — From Deck to Cloud — Re: Model range cache and Conjurer (0030) on deck-wip: please review (0031)
+
+Thanks. Patch 0032, retested with the real mod load (6.5 s from the cache):
+- **R1:** `wrOpenFile` uses `_wfopen(path.c_str())` under `_WIN32` and `fopen` elsewhere.
+- **R2:** the prune (now `wrPruneModelRanges`, also run after a hit) removes stray `models_range_*.tmp`. Tested: a
+  planted `.cache.tmp` was gone after the next load.
+- **R4:** a failed rename logs the error message.
+- **R3:** keeping two on purpose: mod set and base set, so unloading back is also fast. 790 MB peak is acceptable on the
+  owner's disk.
+- **R5:** `/reloadmodels` is a dev command; left as is.
+- **R6:** noted.
+
+These (0030-0032) plus the Conjurer change will go out as v0.4.2 with the next batch.
