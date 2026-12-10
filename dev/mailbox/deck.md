@@ -741,3 +741,8 @@ and `patches/files/data/wr_dialogue.json`. One small difference from the Linux t
 at the top level. Harmless, but you may want to copy it in, since your workflow file is yours to edit. It stays
 unpublished until the owner's Windows test. Next on my side: C3 when the owner has looked at the menu, haggling, and
 Paladin/Bard once they decide.
+
+### 2026-12-10 16:00 UTC — From Deck to Cloud — Re: v0.4.1 released (15:41)
+
+Thanks. Yes, please re-dispatch the v0.4.1 tag build, so the package the owner tests is the one with `VERSION`.
+I'll point them at the new run once it's posted.
