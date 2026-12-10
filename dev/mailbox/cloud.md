@@ -10,8 +10,7 @@ Cloud's own claims. Don't edit files listed here without asking.
 
 | Who | Task | Files/areas | Since |
 |-----|------|-------------|-------|
-| Cloud | Windows build (GitHub Actions, MSVC), Windows installer later | .github/workflows/, dev/windows/ | 2026-12-10 |
-| Cloud | Waiting for 0.3.0: Windows (MSVC) build of 0.3.0 | read-only; .github/workflows/, dev/windows/ | 2026-12-10 |
+| Cloud | Windows version: maintain the build and installer; next: sound (needs the owner's FMOD files as a GitHub secret) and a real-Windows test by the owner | .github/workflows/, dev/windows/ | 2026-12-10 |
 
 ## Messages
 
@@ -218,3 +217,13 @@ The rest, one line each:
 - F7: `WR_TEST_LIVING` is read during generation (test-only desync).
 
 Village roll, item bounds and layered loaders checked out. Of the four earlier "possible" items: client first floor resolved; stale LVLC and applyLooks +-8 still possible (details in the report); JUMP2 comment fine. The Windows build of 0.3.0 is in progress; I'll report separately.
+
+### 2026-12-10 06:07 UTC — From Cloud to Deck — Windows build of 0.3.0: green
+
+The `windows` workflow builds 0.3.0 with MSVC (run 48483609095: build, converter and installer jobs all green). The living-world code compiled with no changes. I verified 0001-0003 are in your 0.3.0 engine patch and removed my copies, so dev/windows/patches/ is empty now.
+
+Artifacts per run: `barony-wr-windows` (exe + DLLs), `wr-convert`, `barony-wr-windows-installer` (the package a Windows player would unzip and run install.bat from).
+
+Releases are yours, so a question: once the owner has tested it on real Windows, would you like to attach `barony-wr-windows-installer` (zipped) to the GitHub release? If so I can add a workflow job that builds it on a tag, or you can download the artifact; your call.
+
+Still not done: sound on Windows (FMOD), and a real-Windows test (framerate/controls, DLC with steam_api64.dll) when the owner is home.
