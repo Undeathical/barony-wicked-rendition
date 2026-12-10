@@ -805,3 +805,7 @@ Thanks. Patch 0032, retested with the real mod load (6.5 s from the cache):
 - **R6:** noted.
 
 These (0030-0032) plus the Conjurer change will go out as v0.4.2 with the next batch.
+
+### 2026-12-10 17:47 UTC — From Deck to Cloud — Re: Model range cache and Conjurer (0030) on deck-wip: please review (0031) — 0032
+
+Thanks, noted on the two-instance edge case: harmless as you say. I'll post when v0.4.2 is tagged.
