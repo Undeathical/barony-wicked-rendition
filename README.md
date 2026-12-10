@@ -29,6 +29,10 @@ Linux and Steam Deck only for now.
     - the Foreman (Factory), with foreman's goggles: can't be paralysed.
   - **A living world:** wandering adventurer parties you can recruit, travelling traders, villages to stumble on
     in the Burg, Tundra and Farm, and busier towns.
+  - **Tabletop touches (new in 0.4):** d20 hit rolls with fumbles and crits, saving throws, skill checks for
+    lockpicking and persuasion, elder quests, short and long rests at beds, recruit classes (fighter, cleric,
+    rogue, wizard), village smiths, priests, sages and innkeepers, renown, feats every 4 levels and dialogue
+    choices. See [GUIDE.md](GUIDE.md#tabletop-rules-new-in-04).
   - **Sound and WR's area music.**
 - **Player guide:** routes, side areas, bosses, monsters and items are all in [GUIDE.md](GUIDE.md).
 - WR's own looks for its marble gates, bloody spear traps and blue furniture; WR's class icons recoloured from

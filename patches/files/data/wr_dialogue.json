@@ -1,0 +1,270 @@
+{
+ "version": 1,
+ "npcs": {
+  "elder": {
+   "entry": [
+    "hunting",
+    "first",
+    "again"
+   ],
+   "nodes": {
+    "hunting": {
+     "quest": "active",
+     "text": "Back so soon? How goes the hunt?",
+     "choices": [
+      {
+       "text": "Remind me of the job.",
+       "action": "quest"
+      },
+      {
+       "text": "Heard any news?",
+       "action": "rumour"
+      },
+      {
+       "text": "I'll be on my way.",
+       "next": "bye"
+      }
+     ]
+    },
+    "first": {
+     "flag": "p.met_elder",
+     "flag_max": 0,
+     "text": "A living face, this deep? Welcome, stranger. What brings you to our door?",
+     "choices": [
+      {
+       "text": "Gold and glory.",
+       "set": {
+        "p.met_elder": 1
+       },
+       "next": "work"
+      },
+      {
+       "text": "I've come to help, if I can.",
+       "set": {
+        "p.met_elder": 1
+       },
+       "rep": 2,
+       "next": "thanks"
+      },
+      {
+       "text": "Mind your own business, old man.",
+       "set": {
+        "p.met_elder": 1
+       },
+       "rep": -3,
+       "next": "rude"
+      }
+     ]
+    },
+    "thanks": {
+     "text": "Kind words are rare down here. Kinder deeds rarer still. There is work, if you want it.",
+     "choices": [
+      {
+       "text": "Tell me.",
+       "action": "quest"
+      },
+      {
+       "text": "Another time.",
+       "next": "bye"
+      }
+     ]
+    },
+    "work": {
+     "text": "Then you've come to the right place. The beasts here need culling, and we pay.",
+     "choices": [
+      {
+       "text": "Tell me.",
+       "action": "quest"
+      },
+      {
+       "text": "What's the news?",
+       "action": "rumour"
+      },
+      {
+       "text": "Not now.",
+       "next": "bye"
+      }
+     ]
+    },
+    "rude": {
+     "text": "Hmph. The dark breeds manners like yours. Go on, then."
+    },
+    "again": {
+     "text": "Back again, friend? What can this village do for you?",
+     "choices": [
+      {
+       "text": "Any work?",
+       "action": "quest"
+      },
+      {
+       "text": "What's the news?",
+       "action": "rumour"
+      },
+      {
+       "text": "Farewell.",
+       "next": "bye"
+      }
+     ]
+    },
+    "bye": {
+     "text": "Walk carefully. The stairs bite."
+    }
+   }
+  },
+  "guard": {
+   "entry": [
+    "wary",
+    "first",
+    "again_tip",
+    "again"
+   ],
+   "nodes": {
+    "wary": {
+     "rep_max": -20,
+     "text": "I know your face. Keep walking, and keep your hands where I can see them."
+    },
+    "first": {
+     "flag": "p.met_guard",
+     "flag_max": 0,
+     "text": "Halt. Weapons stay sheathed inside the village. Understood?",
+     "choices": [
+      {
+       "text": "Of course.",
+       "set": {
+        "p.met_guard": 1
+       },
+       "rep": 1,
+       "next": "ok"
+      },
+      {
+       "text": "Or what?",
+       "set": {
+        "p.met_guard": 1
+       },
+       "rep": -2,
+       "next": "orwhat"
+      },
+      {
+       "text": "Seen anything strange?",
+       "set": {
+        "p.met_guard": 1
+       },
+       "action": "rumour"
+      }
+     ]
+    },
+    "ok": {
+     "text": "Good. Then you're welcome here."
+    },
+    "orwhat": {
+     "text": "Or you find out how many of us there are. Move along."
+    },
+    "again": {
+     "text": "Quiet watch so far. Need something?",
+     "choices": [
+      {
+       "text": "Seen anything strange?",
+       "action": "rumour"
+      },
+      {
+       "text": "Nothing. Carry on.",
+       "next": "carry"
+      }
+     ]
+    },
+    "tip": {
+     "text": "Much obliged. Take this torch, you'll need it more than me."
+    },
+    "carry": {
+     "text": "Stay sharp."
+    },
+    "again_tip": {
+     "flag": "p.guard_tips",
+     "flag_max": 0,
+     "text": "Quiet watch so far. Need something?",
+     "choices": [
+      {
+       "text": "Seen anything strange?",
+       "action": "rumour"
+      },
+      {
+       "text": "Here, for the watch. (10 gold)",
+       "gold": -10,
+       "rep": 1,
+       "add": {
+        "p.guard_tips": 1
+       },
+       "give": "torch",
+       "next": "tip"
+      },
+      {
+       "text": "Nothing. Carry on.",
+       "next": "carry"
+      }
+     ]
+    }
+   }
+  },
+  "commoner": {
+   "entry": [
+    "scared",
+    "beg",
+    "chat"
+   ],
+   "nodes": {
+    "scared": {
+     "rep_max": -40,
+     "text": "Please, I don't want any trouble. Take what you want and go."
+    },
+    "beg": {
+     "flag": "p.charity",
+     "flag_max": 2,
+     "rep_max": 59,
+     "text": "Spare a coin, traveller? The last harvest rotted in the dark.",
+     "choices": [
+      {
+       "text": "Here, take 10 gold.",
+       "gold": -10,
+       "rep": 2,
+       "add": {
+        "p.charity": 1
+       },
+       "give": "bread",
+       "next": "grateful"
+      },
+      {
+       "text": "What's the news?",
+       "action": "rumour"
+      },
+      {
+       "text": "Sorry, not today.",
+       "next": "sigh"
+      }
+     ]
+    },
+    "grateful": {
+     "text": "Bless you! Here, it's not much, but take this bread."
+    },
+    "sigh": {
+     "text": "Aye. Hard times for everyone."
+    },
+    "end": {
+     "text": "Safe travels."
+    },
+    "chat": {
+     "text": "You're the one they talk about! Is it true what they say about the deep places?",
+     "choices": [
+      {
+       "text": "Every word.",
+       "action": "rumour"
+      },
+      {
+       "text": "Stay out of them.",
+       "next": "end"
+      }
+     ]
+    }
+   }
+  }
+ }
+}
