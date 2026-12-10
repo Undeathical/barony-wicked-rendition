@@ -1,0 +1,462 @@
+From 7a19e15a24a69b7b5655eac2214514b1d73c3401 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 05:06:46 -0600
+Subject: D&D 7: feats, one every 4 levels from a choice of three (/feat 1-3;
+ the first is taken on the next floor)
+
+12 feats: Tough, Arcane Reservoir, Power Training, Quickness, Scholar (one-shots, ATTR sync); Stalwart (AC),
+Weapon Master and Spellwise (+10 skills past the equipment cap), Warded (MR), Durable (regen), Frugal (hunger),
+Camper (extra short rest, -10 interruption). Bitmask in player MISC_FLAGS[30]; pending = LVL/4 - picked, so old
+saves get their picks. WRFT host->clients sync, WRFC client->host choice. WR_TEST_FEAT.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp |  10 ++
+ src/net.cpp    |  18 ++++
+ src/stat.cpp   |  14 +++
+ src/wicked.cpp | 260 ++++++++++++++++++++++++++++++++++++++++++++++++-
+ src/wicked.hpp |   9 ++
+ 5 files changed, 309 insertions(+), 2 deletions(-)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index 4b52139e..28d2231e 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -3852,6 +3852,10 @@ int Entity::getHungerTickRate(Stat* myStats, bool isPlayer, bool checkItemsEffec
+ 		}
+ 	}
+ 
++	if ( WR::hasFeat(myStats, WR::FEAT_FRUGAL) )
++	{
++		hungerTickRate = hungerTickRate * 5 / 4; // Wicked Rendition port: feat
++	}
+ 	hungerTickRate = std::max(hungerTickRate, 1);
+ 	return hungerTickRate;
+ }
+@@ -17941,6 +17945,7 @@ int AC(Stat* stat)
+ 		armor *= 2;
+ 	}
+ 	armor += WR::kitACBonus(stat); // Wicked Rendition port: fighter's Shield Wall
++	armor += WR::hasFeat(stat, WR::FEAT_STALWART) ? 2 : 0; // Wicked Rendition port: feat
+ 
+ 	return armor;
+ }
+@@ -28084,6 +28089,10 @@ int Entity::getHealringFromEffects(Entity* my, Stat& myStats)
+ 			}
+ 		}
+ 	}
++	if ( WR::hasFeat(&myStats, WR::FEAT_DURABLE) )
++	{
++		healring += 1; // Wicked Rendition port: feat
++	}
+ 	return (int)healring;
+ }
+ 
+@@ -29697,6 +29706,7 @@ int Entity::getMagicResistance(Stat* myStats)
+ 	{
+ 		return 0;
+ 	}
++	resistance += WR::hasFeat(myStats, WR::FEAT_WARDED) ? 1 : 0; // Wicked Rendition port: feat
+ 	return resistance;
+ }
+ 
+diff --git a/src/net.cpp b/src/net.cpp
+index a5bcf7d0..1f0b289c 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -6610,6 +6610,15 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+ 		}
+ 	} },
+ 
++	// Wicked Rendition port: a player's feats (MISC_FLAGS[30])
++	{ 'WRFT', []() {
++		const int player = net_packet->data[4];
++		if ( player >= 0 && player < MAXPLAYERS && stats[player] )
++		{
++			stats[player]->MISC_FLAGS[30] = (Sint32)SDLNet_Read32(&net_packet->data[5]);
++		}
++	} },
++
+ 	// Wicked Rendition port: a player's renown (MISC_FLAGS[31])
+ 	{ 'WRRP', []() {
+ 		const int player = net_packet->data[4];
+@@ -6954,6 +6963,15 @@ void clientHandleMessages(Uint32 framerateBreakInterval)
+ -------------------------------------------------------------------------------*/
+ 
+ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
++	// Wicked Rendition port: a client chose a feat
++	{ 'WRFC', []() {
++		const int player = net_packet->data[4];
++		if ( player > 0 && player < MAXPLAYERS && !client_disconnected[player] )
++		{
++			WR::chooseFeat(player, net_packet->data[5]);
++		}
++	} },
++
+ 	// keep alive
+ 	{'KPAL', [](){
+ 	    const int player = std::min(net_packet->data[4], (Uint8)(MAXPLAYERS - 1));
+diff --git a/src/stat.cpp b/src/stat.cpp
+index c465124b..b3d6e69d 100644
+--- a/src/stat.cpp
++++ b/src/stat.cpp
+@@ -13,6 +13,7 @@
+ #include "main.hpp"
+ #include "game.hpp"
+ #include "stat.hpp"
++#include "wicked.hpp"
+ #include "entity.hpp"
+ #include "items.hpp"
+ #include "magic/magic.hpp"
+@@ -214,6 +215,19 @@ Sint32 Stat::getModifiedProficiency(int skill) const
+ 	{
+ 		effectBonus += 10 + 5 * std::max(0, ((int)(getEffectActive(EFF_STURDINESS) & 0xF) - 1));
+ 	}
++	if ( isPlayer )
++	{
++		// Wicked Rendition port: feats, outside the equipment cap
++		if ( WR::hasFeat(this, WR::FEAT_WEAPONMASTER) && (skill == PRO_SWORD || skill == PRO_AXE || skill == PRO_MACE
++			|| skill == PRO_POLEARM || skill == PRO_RANGED || skill == PRO_UNARMED) )
++		{
++			effectBonus += 10;
++		}
++		if ( WR::hasFeat(this, WR::FEAT_SPELLWISE) && (skill == PRO_SORCERY || skill == PRO_MYSTICISM || skill == PRO_THAUMATURGY) )
++		{
++			effectBonus += 10;
++		}
++	}
+ 	int result = std::min(100, std::max(0, base + equipmentBonus + effectBonus));
+ 	if ( skill == PRO_STEALTH && getEffectActive(EFF_DUSTED) )
+ 	{
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index c70a94db..b14c21c2 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -943,6 +943,39 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_FEAT") && getenv("WR_TEST_FEAT")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: level 8 owes two feats; take option 2 then option 1, print what changed
++			static int stage = 0;
++			static Uint32 at = 0;
++			if ( !at ) { at = ticks; }
++			auto dump = [](const char* when) {
++				printlog("[WR TEST] feats %s: mask %x pending %d | HP %d/%d MP %d/%d STR %d DEX %d CON %d INT %d PER %d CHR %d | AC %d sword %d sorcery %d MR %d hunger tick %d",
++					when, WR::featMask(stats[0]), WR::featsPending(0), stats[0]->HP, stats[0]->MAXHP, stats[0]->MP, stats[0]->MAXMP,
++					stats[0]->STR, stats[0]->DEX, stats[0]->CON, stats[0]->INT, stats[0]->PER, stats[0]->CHR, AC(stats[0]),
++					stats[0]->getModifiedProficiency(PRO_SWORD), stats[0]->getModifiedProficiency(PRO_SORCERY),
++					Entity::getMagicResistance(stats[0]), Entity::getHungerTickRate(stats[0], true, true));
++			};
++			if ( stage == 0 && ticks - at > TICKS_PER_SECOND * 5 )
++			{
++				stage = 1;
++				stats[0]->LVL = 8;
++				dump("before");
++			}
++			else if ( stage == 1 && ticks - at > TICKS_PER_SECOND * 8 )
++			{
++				stage = 2;
++				WR::chooseFeat(0, 1);
++				dump("after the first");
++			}
++			else if ( stage == 2 && ticks - at > TICKS_PER_SECOND * 11 )
++			{
++				stage = 3;
++				WR::chooseFeat(0, 0);
++				dump("after the second");
++				WR::chooseFeat(0, 0); // nothing owed now
++			}
++		}
+ 		if ( getenv("WR_TEST_RENOWN") && getenv("WR_TEST_RENOWN")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: price of a scroll at each renown, then infamy: villagers turn, recruiting refused
+@@ -2483,6 +2516,7 @@ void WR::livingWorldTick()
+ 	wrClericTick();
+ 	WR::repNewFloor();
+ 	WR::repTick();
++	WR::featTick();
+ 	WR::restTick();
+ 	WR::townServicesTick();
+ 	wrTraderTick();
+@@ -3292,7 +3326,12 @@ void WR::restOnBed(int player, Entity* bed)
+ 	else
+ 	{
+ 		const bool longRest = wrLongRestsUsed < 1;
+-		if ( !longRest && wrShortRestsUsed >= 2 )
++		bool camper = false;
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			camper = camper || (wrLivingPlayer(i) && WR::hasFeat(stats[i], WR::FEAT_CAMPER));
++		}
++		if ( !longRest && wrShortRestsUsed >= (camper ? 3 : 2) )
+ 		{
+ 			messagePlayer(player, MESSAGE_INTERACTION, "You're too restless to sleep again on this floor.");
+ 			return;
+@@ -3372,6 +3411,14 @@ void WR::restTick()
+ 		}
+ 		chance -= villager ? 25 : 0;           // an inn, or a village bed: much safer
+ 		chance -= std::min(15, guards * 5);    // followers keeping watch
++		for ( int i = 0; i < MAXPLAYERS; ++i )
++		{
++			if ( (wrRest.mask & (1 << i)) && wrLivingPlayer(i) && WR::hasFeat(stats[i], WR::FEAT_CAMPER) )
++			{
++				chance -= 10; // a camper picked a good spot
++				break;
++			}
++		}
+ 		chance = std::max(5, std::min(70, chance));
+ 		if ( getenv("WR_TEST_REST") && strstr(getenv("WR_TEST_REST"), "interrupt") ) { chance = 100; }
+ 		const int roll = local_rng.rand() % 100;
+@@ -3450,7 +3497,7 @@ void WR::restsFromString(const std::string& s)
+ 	if ( sscanf(s.c_str(), "%u,%d,%d", &key, &sh, &lo) == 3 )
+ 	{
+ 		wrRestFloorKey = key;
+-		wrShortRestsUsed = std::max(0, std::min(sh, 2));
++		wrShortRestsUsed = std::max(0, std::min(sh, 3));
+ 		wrLongRestsUsed = std::max(0, std::min(lo, 1));
+ 	}
+ }
+@@ -3817,9 +3864,218 @@ static ConsoleCommand ccmd_wrRenown("/wr_renown", "show your renown", [](int arg
+ 
+ void WR::repNewGame()
+ {
++	featsNewGame();
+ 	wrRepHits.clear();
+ 	wrRepKilled.clear();
+ 	wrRepLastFloor = -1000;
+ 	wrRepTurnedGeneration = 0;
+ }
+ 
++
++// ---- feats: one every 4 levels, a choice of three -------------------------------------------------------------
++// A player's feats are a bitmask in their stats' MISC_FLAGS[30] (saved with the character). The host offers, the
++// player picks with /feat 1-3 (or the first is taken when they go down the stairs), the host syncs with WRFT.
++namespace
++{
++	struct WRFeat { const char* name; const char* text; };
++	const WRFeat wrFeats[WR::FEAT_COUNT] = {
++		{ "Tough", "+10 maximum HP" },
++		{ "Arcane Reservoir", "+10 maximum MP" },
++		{ "Power Training", "+1 STR, +1 CON" },
++		{ "Quickness", "+1 DEX, +1 PER" },
++		{ "Scholar", "+1 INT, +1 CHR" },
++		{ "Stalwart", "+2 AC" },
++		{ "Weapon Master", "+10 to all weapon skills" },
++		{ "Spellwise", "+10 to sorcery, mysticism and thaumaturgy" },
++		{ "Warded", "+1 magic resistance" },
++		{ "Durable", "faster HP regeneration" },
++		{ "Frugal", "hunger grows 25% slower" },
++		{ "Camper", "an extra short rest per floor, safer rests" },
++	};
++	struct WRFeatOffer { int options[3] = { -1, -1, -1 }; int floor = -1000; };
++	WRFeatOffer wrFeatOffers[MAXPLAYERS];
++	int wrFeatDirty = 0;
++
++	int wrPopcount(Uint32 v) { int n = 0; while ( v ) { n += v & 1; v >>= 1; } return n; }
++
++	void wrSendAttr(int player)
++	{
++		if ( multiplayer != SERVER || player <= 0 || players[player]->isLocalPlayer() || client_disconnected[player] ) { return; }
++		Stat* st = stats[player];
++		strcpy((char*)net_packet->data, "ATTR");
++		net_packet->data[4] = clientnum;
++		net_packet->data[5] = (Sint8)st->STR; net_packet->data[6] = (Sint8)st->DEX; net_packet->data[7] = (Sint8)st->CON;
++		net_packet->data[8] = (Sint8)st->INT; net_packet->data[9] = (Sint8)st->PER; net_packet->data[10] = (Sint8)st->CHR;
++		net_packet->data[11] = (Uint8)st->EXP; net_packet->data[12] = (Uint8)st->LVL;
++		SDLNet_Write16((Sint16)st->HP, &net_packet->data[13]); SDLNet_Write16((Sint16)st->MAXHP, &net_packet->data[15]);
++		SDLNet_Write16((Sint16)st->MP, &net_packet->data[17]); SDLNet_Write16((Sint16)st->MAXMP, &net_packet->data[19]);
++		net_packet->address.host = net_clients[player - 1].host;
++		net_packet->address.port = net_clients[player - 1].port;
++		net_packet->len = 21;
++		sendPacketSafe(net_sock, -1, net_packet, player - 1);
++	}
++
++	void wrFeatTell(int player, const char* text)
++	{
++		const Uint32 color = makeColorRGB(240, 200, 90);
++		if ( multiplayer == SERVER && player > 0 && !players[player]->isLocalPlayer() )
++		{
++			messagePlayerColor(player, MESSAGE_INTERACTION, color, "%s", text); // messagePlayer forwards to clients
++			return;
++		}
++		messagePlayerColor(player, MESSAGE_INTERACTION, color, "%s", text);
++	}
++
++	void wrFeatAnnounce(int player)
++	{
++		const auto& o = wrFeatOffers[player];
++		wrFeatTell(player, "You feel ready to learn something new. Choose a feat (type /feat 1, 2 or 3):");
++		for ( int k = 0; k < 3; ++k )
++		{
++			if ( o.options[k] < 0 ) { continue; }
++			char line[160];
++			snprintf(line, sizeof(line), "  %d. %s: %s", k + 1, wrFeats[o.options[k]].name, wrFeats[o.options[k]].text);
++			wrFeatTell(player, line);
++		}
++		wrFeatTell(player, "(If you don't choose, you'll take the first on the next floor.)");
++	}
++}
++
++unsigned WR::featMask(const Stat* st)
++{
++	if ( !st ) { return 0; }
++	for ( int i = 0; i < MAXPLAYERS; ++i )
++	{
++		if ( st == ::stats[i] ) { return (Uint32)st->MISC_FLAGS[30] & ((1u << FEAT_COUNT) - 1); }
++	}
++	return 0;
++}
++
++bool WR::hasFeat(const Stat* st, int feat)
++{
++	return (featMask(st) >> feat) & 1;
++}
++
++int WR::featsPending(int player)
++{
++	if ( player < 0 || player >= MAXPLAYERS || !stats[player] ) { return 0; }
++	return std::max(0, std::min((int)FEAT_COUNT, stats[player]->LVL / 4) - wrPopcount(featMask(stats[player])));
++}
++
++void WR::chooseFeat(int player, int option)
++{
++	if ( multiplayer == CLIENT || player < 0 || player >= MAXPLAYERS || !stats[player] || option < 0 || option > 2 ) { return; }
++	auto& o = wrFeatOffers[player];
++	const int feat = o.options[option];
++	if ( feat < 0 || featsPending(player) <= 0 || hasFeat(stats[player], feat) )
++	{
++		wrFeatTell(player, "There's no feat waiting to be chosen.");
++		return;
++	}
++	Stat* st = stats[player];
++	st->MISC_FLAGS[30] = (Sint32)((Uint32)st->MISC_FLAGS[30] | (1u << feat));
++	o = WRFeatOffer();
++	switch ( feat )
++	{
++		case FEAT_TOUGH: st->MAXHP += 10; st->HP += 10; break;
++		case FEAT_RESERVOIR: st->MAXMP += 10; st->MP += 10; break;
++		case FEAT_POWER: st->STR += 1; st->CON += 1; break;
++		case FEAT_QUICK: st->DEX += 1; st->PER += 1; break;
++		case FEAT_SCHOLAR: st->INT += 1; st->CHR += 1; break;
++		default: break;
++	}
++	wrSendAttr(player);
++	wrFeatDirty |= 1 << player;
++	char line[160];
++	snprintf(line, sizeof(line), "You learn %s: %s.", wrFeats[feat].name, wrFeats[feat].text);
++	wrFeatTell(player, line);
++	printlog("[WR] feats: player %d learns %s (mask %x)", player, wrFeats[feat].name, (unsigned)featMask(st));
++}
++
++void WR::featTick()
++{
++	if ( multiplayer == CLIENT || intro ) { return; }
++	for ( int p = 0; p < MAXPLAYERS; ++p )
++	{
++		if ( client_disconnected[p] || !stats[p] || !players[p] || !players[p]->entity ) { continue; }
++		auto& o = wrFeatOffers[p];
++		const int pending = featsPending(p);
++		if ( pending <= 0 ) { o = WRFeatOffer(); continue; }
++		if ( o.options[0] >= 0 && o.floor != currentlevel )
++		{
++			chooseFeat(p, 0); // went downstairs without choosing
++			continue;
++		}
++		if ( o.options[0] < 0 && ticks % TICKS_PER_SECOND == 0 )
++		{
++			std::vector<int> pool;
++			for ( int f = 0; f < FEAT_COUNT; ++f ) { if ( !hasFeat(stats[p], f) ) { pool.push_back(f); } }
++			for ( int k = 0; k < 3 && !pool.empty(); ++k )
++			{
++				const int i = local_rng.rand() % pool.size();
++				o.options[k] = pool[i];
++				pool.erase(pool.begin() + i);
++			}
++			o.floor = currentlevel;
++			wrFeatAnnounce(p);
++		}
++	}
++	// keep clients' copies of everyone's feats current
++	static Uint32 seenGeneration = 0;
++	if ( seenGeneration != wrLevelGeneration || ticks % (TICKS_PER_SECOND * 15) == 0 )
++	{
++		seenGeneration = wrLevelGeneration;
++		wrFeatDirty = (1 << MAXPLAYERS) - 1;
++	}
++	if ( multiplayer == SERVER && wrFeatDirty )
++	{
++		for ( int p = 0; p < MAXPLAYERS; ++p )
++		{
++			if ( !(wrFeatDirty & (1 << p)) || !stats[p] || client_disconnected[p] ) { continue; }
++			for ( int c = 1; c < MAXPLAYERS; ++c )
++			{
++				if ( client_disconnected[c] || players[c]->isLocalPlayer() ) { continue; }
++				strcpy((char*)net_packet->data, "WRFT");
++				net_packet->data[4] = p;
++				SDLNet_Write32((Uint32)stats[p]->MISC_FLAGS[30], &net_packet->data[5]);
++				net_packet->address.host = net_clients[c - 1].host;
++				net_packet->address.port = net_clients[c - 1].port;
++				net_packet->len = 9;
++				sendPacketSafe(net_sock, -1, net_packet, c - 1);
++			}
++		}
++	}
++	wrFeatDirty = 0;
++}
++
++void WR::featsNewGame()
++{
++	for ( auto& o : wrFeatOffers ) { o = WRFeatOffer(); }
++}
++
++static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3; /feat alone lists yours", [](int argc, const char** argv) {
++	if ( argc < 2 )
++	{
++		std::string have;
++		for ( int f = 0; f < WR::FEAT_COUNT; ++f )
++		{
++			if ( WR::hasFeat(stats[clientnum], f) ) { have += std::string(have.empty() ? "" : ", ") + wrFeats[f].name; }
++		}
++		messagePlayer(clientnum, MESSAGE_MISC, "Feats: %s. Waiting to choose: %d.", have.empty() ? "none" : have.c_str(),
++			WR::featsPending(clientnum));
++		return;
++	}
++	const int option = atoi(argv[1]) - 1;
++	if ( multiplayer == CLIENT )
++	{
++		strcpy((char*)net_packet->data, "WRFC");
++		net_packet->data[4] = clientnum;
++		net_packet->data[5] = (Uint8)std::max(0, std::min(2, option));
++		net_packet->address.host = net_server.host;
++		net_packet->address.port = net_server.port;
++		net_packet->len = 6;
++		sendPacketSafe(net_sock, -1, net_packet, 0);
++		return;
++	}
++	WR::chooseFeat(clientnum, option);
++});
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 8ca70aee..2bf6a3e5 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -151,6 +151,15 @@ namespace WR
+ 	void repOnKill(Entity* killer, Entity* victim, Stat* victimStats);
+ 	void repNewFloor();
+ 	void repTick();
++	// Feats (MISC_FLAGS[30] bitmask on player stats; one every 4 levels; WRFT sync)
++	enum Feat { FEAT_TOUGH, FEAT_RESERVOIR, FEAT_POWER, FEAT_QUICK, FEAT_SCHOLAR, FEAT_STALWART, FEAT_WEAPONMASTER,
++		FEAT_SPELLWISE, FEAT_WARDED, FEAT_DURABLE, FEAT_FRUGAL, FEAT_CAMPER, FEAT_COUNT };
++	unsigned featMask(const Stat* st);
++	bool hasFeat(const Stat* st, int feat);
++	int featsPending(int player);
++	void chooseFeat(int player, int option);
++	void featTick();
++	void featsNewGame();
+ 	void repNewGame();
+ 	bool restBusy();
+ 	std::string restsToString(); // per-floor rest counts, saved with the game (scores.cpp)
+-- 
+2.55.0
+
