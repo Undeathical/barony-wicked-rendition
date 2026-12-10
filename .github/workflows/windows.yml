@@ -23,9 +23,8 @@ jobs:
       - name: Clone Barony and apply patches
         shell: pwsh
         run: |
-          git clone --filter=blob:none https://github.com/TurningWheel/Barony.git barony
+          git clone -c core.autocrlf=false --filter=blob:none --no-checkout https://github.com/TurningWheel/Barony.git barony
           git -C barony checkout -b wicked-rendition $env:BASE_COMMIT
-          git -C barony config core.autocrlf false
           $patch = (Resolve-Path engine/wicked-rendition.patch).Path
           git -C barony -c user.name=build -c user.email=build@localhost am --keep-cr $patch
           if ($LASTEXITCODE) { throw "engine patch failed" }
