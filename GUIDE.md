@@ -92,6 +92,9 @@ pedestal bases open. Blessed water hurts it.
   kept in your save. Beside every elder you'll find a **smith** (repair and charging scrolls), a **priest** (remove
   curse, healing and cure ailment potions), a **sage** (identify and magic mapping) and an **innkeeper** (a
   guaranteed safe long rest for 30 gold plus 5 per depth).
+- **Notice board:** each village plaza has a signpost. Read it for posted work and a rumour; read it again within
+  8 seconds to take the job. It's the same slay quest the elder gives, so a village whose elder has died still has
+  work.
 - **Talking:** villagers have things to say and answers to choose. Talk to start; talk again to step through the
   answers (shown as "> answer"); stop for 3 seconds to give the one shown. Walk away to end it. What you say is
   remembered, and can change your renown.
@@ -142,6 +145,12 @@ Each is built on a Barony monster; areas come from the spawn tables.
 - **Tourist:** random attributes, skills, gold and equipment, so every run differs.
 - **Lunatic:** can never have more than 1 HP; starts with a wooden warhammer, a potion of water, a unicorn horn, a
   green torch and a large mana pool. Not for the faint of heart.
+- **Druid (new in 0.4.1):** a nature healer with a quarterstaff, wooden shield, hood and leather armour. Knows
+  Healing and carries spellbooks of troll's blood, spray web and poison, plus apples, cabbage and a healing potion.
+  Tougher and with more mana than most, but clumsy.
+- **Warlock (new in 0.4.1):** a frail pact caster with an iron dagger, the elementalist hat, a cloak of protection
+  and mana gloves. Knows Force Bolt and carries spellbooks of drain soul, curse flesh and steal weapon, and the
+  sacrificial dagger. Their pact means even a short rest refills their mana completely.
 
 ## Notable items and spells
 

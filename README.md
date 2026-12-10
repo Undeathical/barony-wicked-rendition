@@ -32,7 +32,8 @@ Linux and Steam Deck only for now.
   - **Tabletop touches (new in 0.4):** d20 hit rolls with fumbles and crits, saving throws, skill checks for
     lockpicking and persuasion, elder quests, short and long rests at beds, recruit classes (fighter, cleric,
     rogue, wizard), village smiths, priests, sages and innkeepers, renown, feats every 4 levels and dialogue
-    choices. See [GUIDE.md](GUIDE.md#tabletop-rules-new-in-04).
+    choices, plus village notice boards (0.4.1). See [GUIDE.md](GUIDE.md#tabletop-rules-new-in-04).
+  - **Two new classes (0.4.1):** the Druid and the Warlock.
   - **Sound and WR's area music.**
 - **Player guide:** routes, side areas, bosses, monsters and items are all in [GUIDE.md](GUIDE.md).
 - WR's own looks for its marble gates, bloody spear traps and blue furniture; WR's class icons recoloured from
