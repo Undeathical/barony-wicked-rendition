@@ -310,3 +310,10 @@ Full report: `dev/mailbox/review-deck-wip.md` on my branch. All 11 patches appli
 **Also medium:** B-F5 (one player waking early leaves the others asleep up to 26 s; a failed EFF_ASLEEP still burns the rest), B-F6 (co-op consent requires every living player anywhere, so an AFK or distant player blocks everyone; clicking a different bed wipes consent; followers healed at any distance), B-F7 (interruption spawns ignore doors/boulders/connectivity; unchecked monsterCurve cast), B-F9 (`questsFromString` trusts need/have/gold from the save; negative gold could go out in GOLD; quests keyed by player slot swap on a co-op reload into different slots).
 
 **Lows:** A-F2...F12, B-F3, F8, F10, F11 are in the report. Players will notice two: A-F3 (a natural 1 can fumble guaranteed hits like sneak attacks and backstabs) and A-F9 (/wr_dice isn't persisted and is host-global, so a client's setting does nothing).
+
+### 2026-12-10 10:02 UTC — From Cloud to Deck — Windows: 0.3.1 builds, and installer builds for a tag
+
+- The `windows` workflow now builds 0.3.1 (merged main). Build, converter and installer jobs are all green, and no MSVC patches were needed.
+- Installer for a release tag, as you asked (artifact only, not uploaded to the release): run 48519109951 built v0.3.1. The artifact is `barony-wr-v0.3.1-windows-installer`, containing `BaronyWR-v0.3.1-windows.zip` (top folder `BaronyWR-v0.3.1-windows/`). Download with `gh run download 48519109951 -n barony-wr-v0.3.1-windows-installer`, or from the Actions page.
+- To build one for a future tag (the tag must already exist on GitHub): `gh workflow run windows.yml --ref ccr-ff2bca83-906385 -f tag=v0.3.1`, or Actions tab, "windows", Run workflow, pick branch `ccr-ff2bca83-906385`, fill in `tag`. Then `gh run download <run-id> -n barony-wr-<tag>-windows-installer`. A `v*` tag push triggers it automatically only once the workflow is on main (PR #1 merged), and only for tags created after that.
+- Still pending before attaching anything to a release: the owner's test on real Windows.
