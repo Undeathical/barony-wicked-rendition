@@ -1,0 +1,300 @@
+From 87ac0a6921fb305b4b6bcc824b1eb2dd759168b5 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 08:19:11 -0600
+Subject: D&D 9: two new classes, Druid (id 30) and Warlock (id 31)
+
+Druid: PER/INT/CON +1, STR/DEX -1, +10 MP; staff, shield, hood, leather; knows Healing, carries troll's blood,
+spray web and poison spellbooks. Warlock: INT/CHR +1, CON/STR -1, -5 HP, +15 MP; iron dagger, elementalist hat,
+cloak of protection, mana gloves, the sacrificial dagger on the hotbar; knows Force Bolt, carries drain soul, curse
+flesh and steal weapon; a short rest refills their mana completely. Registered in the class enum, names, growth
+tables, menu (no DLC), WR range. WR_TEST_KIT.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/charclass.cpp   | 82 +++++++++++++++++++++++++++++++++++++++++++++
+ src/entity.cpp      |  4 ++-
+ src/game.hpp        | 14 +++++---
+ src/monster.hpp     |  4 ++-
+ src/ui/MainMenu.hpp | 15 ++++++++-
+ src/wicked.cpp      | 37 +++++++++++++++++++-
+ 6 files changed, 148 insertions(+), 8 deletions(-)
+
+diff --git a/src/charclass.cpp b/src/charclass.cpp
+index 9d1c2605..f19d3979 100644
+--- a/src/charclass.cpp
++++ b/src/charclass.cpp
+@@ -681,6 +681,42 @@ void initClassStats(const int classnum, void* myStats)
+ 	{
+ 		// random attributes/skills are rolled per player in initClass() (initWickedRenditionTouristStats)
+ 	}
++	else if ( classnum == CLASS_DRUID )
++	{
++		// Wicked Rendition port (new class): a nature healer who can hold the line with a staff
++		stat->PER += 1;
++		stat->INT += 1;
++		stat->CON += 1;
++		stat->STR -= 1;
++		stat->DEX -= 1;
++		stat->MAXMP += 10;
++		stat->MP += 10;
++		stat->setProficiency(PRO_POLEARM, 35);
++		stat->setProficiency(PRO_MYSTICISM, 40);
++		stat->setProficiency(PRO_THAUMATURGY, 30);
++		stat->setProficiency(PRO_ALCHEMY, 30);
++		stat->setProficiency(PRO_STEALTH, 15);
++		stat->setProficiency(PRO_APPRAISAL, 10);
++		stat->setProficiency(PRO_SHIELD, 15);
++	}
++	else if ( classnum == CLASS_WARLOCK )
++	{
++		// Wicked Rendition port (new class): a pact caster; a short rest refills their mana completely
++		stat->INT += 1;
++		stat->CHR += 1;
++		stat->CON -= 1;
++		stat->STR -= 1;
++		stat->MAXHP -= 5;
++		stat->HP -= 5;
++		stat->MAXMP += 15;
++		stat->MP += 15;
++		stat->setProficiency(PRO_SORCERY, 40);
++		stat->setProficiency(PRO_MYSTICISM, 25);
++		stat->setProficiency(PRO_THAUMATURGY, 15);
++		stat->setProficiency(PRO_STEALTH, 15);
++		stat->setProficiency(PRO_APPRAISAL, 15);
++		stat->setProficiency(PRO_SWORD, 20); // the sacrificial dagger
++	}
+ 	else if ( classnum == CLASS_LUNATIC )
+ 	{
+ 		// attributes
+@@ -4991,6 +5027,44 @@ void initClass(const int player)
+ 			free(item);
+ 		}
+ 	}
++	if ( client_classes[player] == CLASS_DRUID || client_classes[player] == CLASS_WARLOCK )
++	{
++		// Wicked Rendition port: the two new classes' kits
++		initClassStats(client_classes[player], stats[player]);
++		if ( isLocalPlayer || multiplayer != CLIENT || intro )
++		{
++			struct Kit { ItemType type; Status status; int count; bool equip; int hotbarSlot; };
++			const bool druid = client_classes[player] == CLASS_DRUID;
++			std::vector<Kit> kit = druid
++				? std::vector<Kit>{ { QUARTERSTAFF, SERVICABLE, 1, true, 0 }, { WOODEN_SHIELD, SERVICABLE, 1, true, -1 },
++					{ LEATHER_BREASTPIECE, SERVICABLE, 1, true, -1 }, { HAT_HOOD, SERVICABLE, 1, true, -1 },
++					{ SPELLBOOK_TROLLS_BLOOD, WORN, 1, false, -1 }, { SPELLBOOK_SPRAY_WEB, WORN, 1, false, -1 },
++					{ SPELLBOOK_POISON, WORN, 1, false, -1 }, { FOOD_APPLE, EXCELLENT, 3, false, 2 },
++					{ FOOD_CABBAGE, EXCELLENT, 2, false, -1 }, { POTION_HEALING, EXCELLENT, 1, false, 3 } }
++				: std::vector<Kit>{ { IRON_DAGGER, SERVICABLE, 1, true, 0 }, { SACRIFICIAL_DAGGER, WORN, 1, false, 2 },
++					{ ELEMENTALIST_HAT, SERVICABLE, 1, true, -1 },
++					{ CLOAK_PROTECTION, SERVICABLE, 1, true, -1 }, { MANA_GLOVES, SERVICABLE, 1, true, -1 },
++					{ SPELLBOOK_DRAIN_SOUL, WORN, 1, false, -1 }, { SPELLBOOK_CURSE_FLESH, WORN, 1, false, -1 },
++					{ SPELLBOOK_STEAL_WEAPON, WORN, 1, false, -1 }, { FOOD_BREAD, EXCELLENT, 2, false, -1 },
++					{ POTION_HEALING, EXCELLENT, 1, false, 3 } };
++			for ( auto& k : kit )
++			{
++				if ( !k.equip && !isLocalPlayer ) { continue; } // remote players only need what they wear
++				item = newItem(k.type, k.status, 0, k.count, 0, true, nullptr);
++				if ( isLocalPlayer )
++				{
++					item2 = itemPickup(player, item);
++					if ( k.equip ) { useItem(item2, player); }
++					if ( k.hotbarSlot >= 0 ) { hotbar[k.hotbarSlot].item = item2->uid; }
++					free(item);
++				}
++				else
++				{
++					useItem(item, player);
++				}
++			}
++		}
++	}
+ 	if ( stats[player]->stat_appearance == 0 
+ 		&& (client_classes[player] >= CLASS_CONJURER 
+ 			&& client_classes[player] <= CLASS_PALADIN)
+@@ -5058,6 +5132,14 @@ void initClass(const int player)
+ 	}
+ 	if ( isLocalPlayer )
+ 	{
++		if ( client_classes[player] == CLASS_DRUID )
++		{
++			addSpell(SPELL_HEALING, player, true); // Wicked Rendition port: the Druid knows Healing
++		}
++		else if ( client_classes[player] == CLASS_WARLOCK )
++		{
++			addSpell(SPELL_FORCEBOLT, player, true); // Wicked Rendition port: the Warlock knows Force Bolt
++		}
+ 		if ( stats[player]->playerRace == RACE_VAMPIRE && stats[player]->stat_appearance == 0 )
+ 		{
+ 			addSpell(SPELL_LEVITATION, player, true);
+diff --git a/src/entity.cpp b/src/entity.cpp
+index 16150c61..a3ab61dc 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -133,7 +133,9 @@ const std::vector<ClassBaseGrowths::ClassHPMPValues> ClassBaseGrowths::classBase
+ 	{3,		2,		4,		2}, //CLASS_SHARPSHOOTER
+ 	{2,		5,		2,		4}, //CLASS_PROPHET
+ 	{3,		3,		3,		3}, //CLASS_TOURIST
+-	{1,		5,		1,		5}  //CLASS_LUNATIC
++	{1,		5,		1,		5}, //CLASS_LUNATIC
++	{3,		4,		3,		4}, //CLASS_DRUID
++	{2,		5,		2,		4}  //CLASS_WARLOCK
+ };
+ 
+ Entity::~Entity()
+diff --git a/src/game.hpp b/src/game.hpp
+index 2414cec6..aa4a66dd 100644
+--- a/src/game.hpp
++++ b/src/game.hpp
+@@ -98,7 +98,7 @@ extern real_t time_diff;
+ extern real_t t, ot, frameval[AVERAGEFRAMES];
+ extern Uint32 cycles, pingtime;
+ extern real_t fps;
+-static const int NUMCLASSES = 30; // Wicked Rendition: +4 classes (ids 26-29)
++static const int NUMCLASSES = 32; // Wicked Rendition: +4 classes (ids 26-29), + Druid and Warlock (30-31)
+ #define NUMRACES 18
+ #define NUMPLAYABLERACES 14
+ extern char address[64];
+@@ -164,7 +164,9 @@ enum PlayerClasses : int
+ 	CLASS_SHARPSHOOTER,
+ 	CLASS_PROPHET,
+ 	CLASS_TOURIST,
+-	CLASS_LUNATIC
++	CLASS_LUNATIC,
++	CLASS_DRUID,   // Wicked Rendition port (new)
++	CLASS_WARLOCK  // Wicked Rendition port (new)
+ };
+ 
+ static const std::vector<std::string> playerClassInternalNames = {
+@@ -197,13 +199,15 @@ static const std::vector<std::string> playerClassInternalNames = {
+ 	"class_sharpshooter", // Wicked Rendition
+ 	"class_prophet",
+ 	"class_tourist",
+-	"class_lunatic"
++	"class_lunatic",
++	"class_druid",
++	"class_warlock"
+ };
+ 
+ // Wicked Rendition classes have no entries in v5's lang/en.txt: literal names (WR lang 2553-2556)
+ inline bool isWickedRenditionClass(const int classnum)
+ {
+-	return classnum >= CLASS_SHARPSHOOTER && classnum <= CLASS_LUNATIC;
++	return classnum >= CLASS_SHARPSHOOTER && classnum <= CLASS_WARLOCK;
+ }
+ inline const char* wrClassName(const int classnum, const bool capitalized)
+ {
+@@ -213,6 +217,8 @@ inline const char* wrClassName(const int classnum, const bool capitalized)
+ 		case CLASS_PROPHET: return capitalized ? "Prophet" : "prophet";
+ 		case CLASS_TOURIST: return capitalized ? "Tourist" : "tourist";
+ 		case CLASS_LUNATIC: return capitalized ? "Lunatic" : "lunatic";
++		case CLASS_DRUID: return capitalized ? "Druid" : "druid";
++		case CLASS_WARLOCK: return capitalized ? "Warlock" : "warlock";
+ 		default: return "undefined classname";
+ 	}
+ }
+diff --git a/src/monster.hpp b/src/monster.hpp
+index 99d9ffd1..064694a6 100644
+--- a/src/monster.hpp
++++ b/src/monster.hpp
+@@ -760,7 +760,9 @@ static std::vector<std::vector<unsigned int>> classStatGrowth =
+ 	{	4,	6,	5,	2,	5,	2 }, // SHARPSHOOTER 26
+ 	{	3,	3,	2,	4,	6,	6 }, // PROPHET 27
+ 	{	4,	4,	4,	4,	4,	4 }, // TOURIST 28
+-	{	2,	5,	3,	4,	5,	5 }  // LUNATIC 29
++	{	2,	5,	3,	4,	5,	5 }, // LUNATIC 29
++	{	3,	3,	5,	4,	5,	2 }, // DRUID 30
++	{	2,	3,	2,	7,	4,	6 }  // WARLOCK 31
+ };
+ 
+ enum AllyNPCCommand : int
+diff --git a/src/ui/MainMenu.hpp b/src/ui/MainMenu.hpp
+index 13c905bc..b185a524 100644
+--- a/src/ui/MainMenu.hpp
++++ b/src/ui/MainMenu.hpp
+@@ -409,6 +409,18 @@ namespace MainMenu {
+ 			"ClassSelect_Icon_LunaticOn_00.png",
+ 			"ClassSelect_Icon_LunaticLocked_00.png",
+ 			}},
++		{ "druid", {
++			DLC::Base,
++			"ClassSelect_Icon_Druid_00.png",
++			"ClassSelect_Icon_DruidOn_00.png",
++			"ClassSelect_Icon_DruidLocked_00.png",
++			}},
++		{ "warlock", {
++			DLC::Base,
++			"ClassSelect_Icon_Warlock_00.png",
++			"ClassSelect_Icon_WarlockOn_00.png",
++			"ClassSelect_Icon_WarlockLocked_00.png",
++			}},
+ 	};
+ 
+ 	static const char* classes_in_order[] = {
+@@ -418,7 +430,8 @@ namespace MainMenu {
+ 		"ninja", "monk", "conjurer", "accursed",
+ 		"mesmer", "brewer", "mechanist", "punisher",
+ 		"shaman", "hunter", "bard", "sapper", "scion", "hermit", "paladin",
+-		"sharpshooter", "prophet", "tourist", "lunatic" // Wicked Rendition
++		"sharpshooter", "prophet", "tourist", "lunatic", // Wicked Rendition
++		"druid", "warlock" // Wicked Rendition port (new)
+ 	};
+ 
+ #ifdef STEAMWORKS
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index b6feb435..3449147c 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -944,6 +944,39 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_KIT") && getenv("WR_TEST_KIT")[0] && players[0] && players[0]->entity )
++		{
++			// test aid: the starting class, stats, gear, inventory and spells
++			static bool done = false;
++			if ( !done && players[0]->entity->ticks > TICKS_PER_SECOND * 3 )
++			{
++				done = true;
++				Stat* st = stats[0];
++				printlog("[WR TEST] kit: class %d (%s) HP %d/%d MP %d/%d STR %d DEX %d CON %d INT %d PER %d CHR %d",
++					client_classes[0], playerClassLangEntry(client_classes[0], 0), st->HP, st->MAXHP, st->MP, st->MAXMP,
++					st->STR, st->DEX, st->CON, st->INT, st->PER, st->CHR);
++				std::string worn;
++				for ( Item* w : { st->weapon, st->shield, st->helmet, st->breastplate, st->cloak, st->gloves } )
++				{
++					worn += std::string(w ? w->getName() : "-") + " | "; // getName shares one buffer: copy each
++				}
++				printlog("[WR TEST] kit: wearing %s", worn.c_str());
++				std::string inv;
++				for ( node_t* n = st->inventory.first; n; n = n->next )
++				{
++					Item* it2 = (Item*)n->element;
++					if ( it2 && itemCategory(it2) != SPELL_CAT ) { inv += std::string(it2->getName()) + "; "; }
++				}
++				printlog("[WR TEST] kit: inventory %s", inv.c_str());
++				std::string sp;
++				for ( node_t* n = st->inventory.first; n; n = n->next )
++				{
++					Item* it2 = (Item*)n->element;
++					if ( it2 && itemCategory(it2) == SPELL_CAT ) { sp += std::string(it2->getName()) + "; "; }
++				}
++				printlog("[WR TEST] kit: spells %s", sp.c_str());
++			}
++		}
+ 		if ( getenv("WR_TEST_BOARD") && getenv("WR_TEST_BOARD")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: find the village notice board, read it, read it again (take the job)
+@@ -3640,7 +3673,9 @@ namespace
+ 	// HP/MP for one second of rest (a share of the total), for the player and followers in range
+ 	void wrRestSlice(int i, real_t share)
+ 	{
+-		const real_t hpPart = wrRest.longRest ? 1.0 : 0.35, mpPart = wrRest.longRest ? 1.0 : 0.5;
++		const real_t hpPart = wrRest.longRest ? 1.0 : 0.35;
++		// the Warlock's pact: even a short rest refills their mana
++		const real_t mpPart = (wrRest.longRest || client_classes[i] == CLASS_WARLOCK) ? 1.0 : 0.5;
+ 		Entity* p = players[i]->entity;
+ 		const int hp = std::max(1, (int)std::ceil(stats[i]->MAXHP * hpPart * share));
+ 		const int mp = std::max(0, (int)std::ceil(stats[i]->MAXMP * mpPart * share));
+-- 
+2.55.0
+

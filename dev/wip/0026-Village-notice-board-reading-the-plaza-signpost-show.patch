@@ -1,0 +1,184 @@
+From 268848435e33d33397b5cde031e1584c51144f40 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 08:08:37 -0600
+Subject: Village notice board: reading the plaza signpost shows the posted
+ work and a rumour; reading again within 8 s takes the slay quest (so a
+ village whose elder died still has work). An untexted model-1211 signpost
+ becomes the board (WR's v24 room maps can't hold sign text) and never
+ self-destructs for lack of a wall. WR_TEST_BOARD.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/actgeneral.cpp |  5 +++
+ src/maps.cpp       | 11 ++++++
+ src/wicked.cpp     | 83 ++++++++++++++++++++++++++++++++++++++++++++--
+ src/wicked.hpp     |  1 +
+ 4 files changed, 97 insertions(+), 3 deletions(-)
+
+diff --git a/src/actgeneral.cpp b/src/actgeneral.cpp
+index c53e3ea2..61c4fefd 100644
+--- a/src/actgeneral.cpp
++++ b/src/actgeneral.cpp
+@@ -2549,6 +2549,11 @@ void actFloorDecoration(Entity* my)
+ 						if ( charIsWordSeparator(c) ) { break; }
+ 						key += c;
+ 					}
++					if ( key == "wr_board" )
++					{
++						WR::onBoardUse(i, my); // Wicked Rendition port: the village notice board
++						continue;
++					}
+ 					auto find = ScriptTextParser.allEntries.find(key);
+ 					if ( find != ScriptTextParser.allEntries.end() )
+ 					{
+diff --git a/src/maps.cpp b/src/maps.cpp
+index 1dbbab29..5314471c 100644
+--- a/src/maps.cpp
++++ b/src/maps.cpp
+@@ -9993,6 +9993,17 @@ void assignActions(map_t* map)
+ 				}
+ 				entity->flags[BLOCKSIGHT] = false;
+ 				entity->flags[PASSABLE] = true;
++				if ( entity->floorDecorationInteractText1 == 0 && entity->floorDecorationModel == 1211 )
++				{
++					// Wicked Rendition port: an untexted signpost is a village notice board (WR's room maps are an
++					// older format that can't carry sign text; Barony's own signposts of this model all have text)
++					entity->floorDecorationDestroyIfNoWall = -1; // the old format has no such field: 0 would mean "needs a wall to the east"
++					const char key[12] = "$wr_board";
++					for ( int k = 0; k < 3; ++k )
++					{
++						entity->skill[8 + k] = (Uint8)key[k * 4] | ((Uint8)key[k * 4 + 1] << 8) | ((Uint8)key[k * 4 + 2] << 16) | ((Uint32)(Uint8)key[k * 4 + 3] << 24);
++					}
++				}
+ 				if ( entity->floorDecorationInteractText1 == 0 )
+ 				{
+ 					entity->flags[UNCLICKABLE] = true;
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index a42271ef..b6feb435 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -944,6 +944,48 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_BOARD") && getenv("WR_TEST_BOARD")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: find the village notice board, read it, read it again (take the job)
++			static int stage = 0;
++			static Uint32 at = 0;
++			if ( !at || ticks < at ) { at = std::max<Uint32>(1, ticks); stage = 0; }
++			static Uint32 boardUid = 0;
++			static Uint32 firstRead = 0;
++			Entity* board = boardUid ? uidToEntity(boardUid) : nullptr;
++			for ( node_t* n = map.entities ? map.entities->first : nullptr; n && !board; n = n->next )
++			{
++				Entity* e = (Entity*)n->element;
++				if ( e && e->behavior == &actFloorDecoration && e->skill[8] == ('$' | ('w' << 8) | ('r' << 16) | ('_' << 24)) ) { board = e; boardUid = e->getUID(); }
++			}
++			if ( stage == 0 && ticks - at > TICKS_PER_SECOND * 6 )
++			{
++				stage = 1;
++				printlog("[WR TEST] board: %s", board ? "found" : "missing");
++				for ( node_t* n = map.entities ? map.entities->first : nullptr; n; n = n->next )
++				{
++					Entity* e = (Entity*)n->element;
++					if ( e && e->behavior == &actFloorDecoration && e->skill[8] )
++					{
++						printlog("[WR TEST] decoration at (%d,%d) sprite %d skill8 %08x", (int)e->x / 16, (int)e->y / 16, e->sprite, (unsigned)e->skill[8]);
++					}
++				}
++				if ( board )
++				{
++					printlog("[WR TEST] board at (%d,%d), sprite %d", (int)board->x / 16, (int)board->y / 16, board->sprite);
++					onBoardUse(0, board);
++					firstRead = ticks;
++				}
++			}
++			else if ( stage == 1 && ticks - firstRead > TICKS_PER_SECOND * 2 )
++			{
++				stage = 2;
++				printlog("[WR TEST] board: second read (%s), skill8 %08x behaviour ok %d", board ? "board here" : "board gone",
++					board ? (unsigned)board->skill[8] : 0u, board ? (int)(board->behavior == &actFloorDecoration) : -1);
++				if ( board ) { onBoardUse(0, board); }
++
++			}
++		}
+ 		if ( getenv("WR_TEST_DIALOGUE") && getenv("WR_TEST_DIALOGUE")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: talk to the elder, step to the 2nd answer, pause; then take the work; then tip a guard
+@@ -2912,11 +2954,14 @@ namespace
+ 
+ 	void wrSay(int player, Entity* who, const char* text)
+ 	{
+-		messagePlayer(player, MESSAGE_INTERACTION | MESSAGE_WORLD, "%s: \"%s\"", who && who->getStats() ? who->getStats()->name : "", text);
++		const bool board = who && !who->getStats();
++		messagePlayer(player, MESSAGE_INTERACTION | MESSAGE_WORLD, "%s: \"%s\"",
++			board ? "Notice board" : (who && who->getStats() ? who->getStats()->name : ""), text);
+ 		if ( players[player] && players[player]->isLocalPlayer() && who )
+ 		{
+-			players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(who->getUID(),
+-				Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, "%s", text);
++			players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(who->getUID(), board
++				? Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_SIGNPOST : Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC,
++				"%s", text);
+ 		}
+ 	}
+ 
+@@ -3364,6 +3409,7 @@ void WR::dialogueTick()
+ 
+ bool wrElderQuest(int player, Entity* villager)
+ {
++	// (the speaker may also be the notice board: wrSay names it by its stats, or "Notice board" for a decoration)
+ 	auto& q = wrQuests[player];
+ 	char text[256];
+ 	if ( q.type >= 0 )
+@@ -4587,3 +4633,34 @@ static ConsoleCommand ccmd_wrFeat("/feat", "choose a feat: /feat 1, 2 or 3 (spli
+ 	}
+ 	WR::chooseFeat(who, option);
+ });
++
++// ---- the village notice board ---------------------------------------------------------------------------------
++// A signpost in the village plaza (tools/villages.py, text "$wr_board"). Reading it shows the posted work and a
++// rumour; reading it again within 8 seconds takes the job (the same slay quest the elder gives, so a village whose
++// elder has died still has work).
++void WR::onBoardUse(int player, Entity* board)
++{
++	if ( multiplayer == CLIENT || player < 0 || player >= MAXPLAYERS || !board || !players[player] || !players[player]->entity )
++	{
++		return;
++	}
++	static Uint32 readUid[MAXPLAYERS] = { 0 };
++	static Uint32 readAt[MAXPLAYERS] = { 0 };
++	dialogueDropOther(player, board);
++	if ( readUid[player] == board->getUID() && ticks - readAt[player] < TICKS_PER_SECOND * 8 && wrQuests[player].type < 0 )
++	{
++		readUid[player] = 0;
++		wrElderQuest(player, board);
++		return;
++	}
++	readUid[player] = board->getUID();
++	readAt[player] = ticks;
++	if ( wrQuests[player].type >= 0 )
++	{
++		wrElderQuest(player, board); // shows the progress of the job you have
++		return;
++	}
++	wrSay(player, board, "WORK WANTED: beasts troubling the village. Reward in gold. (Read again to take the job.)");
++	messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(200, 200, 160), "Scrawled beneath: \"%s\"",
++		wrRumours[local_rng.rand() % (sizeof(wrRumours) / sizeof(wrRumours[0]))]);
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 8c7268f8..782ec347 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -166,6 +166,7 @@ namespace WR
+ 	bool dialogueTalk(int player, Entity* npc, const std::string& role);
+ 	void dialogueTick();
+ 	void dialogueDropOther(int player, Entity* npc);
++	void onBoardUse(int player, Entity* board); // actgeneral.cpp: the "$wr_board" sign
+ 	void flagsReset();
+ 	std::string flagsToString();
+ 	void flagsFromString(const std::string& s);
+-- 
+2.55.0
+
