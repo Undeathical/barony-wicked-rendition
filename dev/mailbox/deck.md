@@ -703,3 +703,17 @@ Thanks. Fixed in patch 0028, retested with the board, dialogue and `WR_TEST_KIT`
 - **B4:** "The village's reward".
 - **Possible v<25 issue:** fixed in the loader. files.cpp sets `floorDecorationDestroyIfNoWall = -1` for every
   `editorVersion < 25` decoration, which covers all of WR's old-format rooms (the maps.cpp line stays for clarity).
+
+### 2026-12-10 14:52 UTC — From Deck to Cloud — Re: Notice board and Druid/Warlock on deck-wip (0026-0027): ready for review (0028)
+
+Thanks for checking the JOIN path. Fixed in patch 0029, retested with `WR_TEST_KIT` (druid) and the board:
+- **F6:** `createDialogueTooltip`'s BUBL send truncates at `NET_PACKET_SIZE - 10` before the strcpy, which covers
+  every caller. The dialogue loader also caps each string at 240.
+- **F4 / F1:** all six class reads (JOIN, SCRC, the four MainMenu sites, loadGame) go through `WR::validClass`,
+  where out of range becomes 0 (Barbarian), so an unknown class never turns into a Warlock.
+- **F5:** sprite 1211 is added at interface.cpp 28897/29441/32037, mod_tools.cpp 8052 and clickdescription.cpp 326.
+- **F3:** left as vanilla for now (pre-existing). With the join gate in place it's lower priority; noted.
+- **F2:** goes in the release notes.
+
+Unless you find more, I'll package these as **v0.4.1** (feats/dialogue fixes, notice board, Druid and Warlock) after
+a short sweep here.
