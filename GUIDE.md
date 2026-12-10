@@ -64,7 +64,7 @@ pedestal bases open. Blessed water hurts it.
   can't be paralysed (cockatrices).
 - Some WR monsters, like the yeti and metallic beast, can also appear as rare mini-boss variants (about 1 in 50).
 
-## A living world (new)
+## A living world
 
 - **Wandering adventurers:** some levels have a party of two to four adventurers (warrior, ranger, mage, cleric),
   equipped for the depth, travelling the level and fighting what they meet. They're friendly. Talk to the leader to
@@ -77,6 +77,36 @@ pedestal bases open. Blessed water hurts it.
 - **Busier towns:** Snow Town and Barony's own towns have more townsfolk about.
 - Barony rebuilds a level when you load a save, so wandering parties and traders you haven't recruited may be
   different people after a reload. Recruited companions come back with you as usual.
+
+## Tabletop rules (new in 0.4)
+
+- **Dice:** your swings and arrows, and those aimed at you, roll a d20. A natural 1 fumbles (except against an enemy
+  that isn't watching you), and a natural 20 crits for half again the damage. Poison, bleeding, paralysis, sleep,
+  confusion, fear and slow allow a saving throw (CON, INT or DEX against a difficulty that grows with depth, up to
+  18); a save halves the effect and a natural 20 shrugs it off. Only notable rolls are shown in combat; `/wr_dice 0`
+  hides them all and `/wr_dice 2` shows every roll.
+- **Skill checks:** lockpicking shows its roll against the lock (your lockpicking skill matters; rogues are best).
+  Most chests aren't locked, and a locked one can still be bashed open. Talking to an angry human may talk them down
+  (Leadership and CHR), once a minute each.
+- **Villages:** the elder gives slay quests for the commonest monster on the floor, with a gold reward; quests are
+  kept in your save. Beside every elder you'll find a **smith** (repair and charging scrolls), a **priest** (remove
+  curse, healing and cure ailment potions), a **sage** (identify and magic mapping) and an **innkeeper** (a
+  guaranteed safe long rest for 30 gold plus 5 per depth).
+- **Talking:** villagers have things to say and answers to choose. Talk to start; talk again to step through the
+  answers (shown as "> answer"); stop for 3 seconds to give the one shown. Walk away to end it. What you say is
+  remembered, and can change your renown.
+- **Rests:** use a bed. The first rest on a floor is a long rest (full HP and MP, cures ailments), then up to two
+  short ones (some HP and MP). Resting costs food, and enemies nearby stop you. Monsters may interrupt you, less
+  often near villagers or with followers on watch. In co-op, everyone close to the bed has to agree.
+- **Recruits:** wandering adventurers come as fighters (tougher when hurt, harder hitting later), clerics (heal the
+  party), rogues (sneak attacks) and wizards (cast from spellbooks), and they level up as they fight.
+- **Renown:** from -100 to 100 (see it with `/wr_renown`). Quests and kind words raise it; striking or killing
+  merchants, murdering villagers or travellers, and rudeness lower it, and it drifts back a little each floor.
+  Heroes get better prices and an extra follower. The infamous pay more, the innkeeper won't serve them, humans
+  won't join them and villagers take up arms.
+- **Feats:** at levels 4, 8, 12 and so on you choose a feat from three (`/feat 1`, `2` or `3`; `/feat` shows the
+  offer and your feats). If you don't choose, you take the first when you next go down the stairs. Characters from
+  older versions get the picks they're owed (a level 12 character gets three, one at a time).
 
 ## The 20 monsters
 
