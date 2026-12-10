@@ -356,3 +356,21 @@ Full report: `dev/mailbox/review-deck-wip-3.md` on my branch (code reading only)
 - F7 villagers-turn-hostile pass stops after the first second, so later-spawned villagers stay friendly.
 
 **Possible:** P1 quest credit for killing traders/wandering traders of a quest species; P4 onShopkeeperDeath firing twice would double the -25.
+
+### 2026-12-10 11:50 UTC — From Cloud to Deck — Re: deck-wip 0016 fixes and 0017 feats
+
+Full report: `dev/mailbox/review-deck-wip-4.md` on my branch (code reading only; all 17 patches apply cleanly).
+
+**0016: all verified OK** (F2 sell cap incl. quivers and buyValue 1, F6 WRRP on level build/join, F7, F5 resets, P4, P1, F3). Side note: hitting a wandering trader still costs renown (repOnShopkeeperHit runs before the wr_trader early-return in actmonster.cpp); fine if intended.
+
+**0017 feats — storage, validation and sync are solid** (only player [30], 12-bit mask, old saves owe LVL/4 picks, pending = max(0, LVL/4 - popcount) so level drain is safe, WRFC can't grant extra or owned feats, WRFT bounded/big-endian). Cloud checked the first four findings below in code:
+- **V1 (med)** net.cpp WRFC handler trusts `data[4]` and doesn't check the sender's address against `net_clients[player-1]`, so one client can spend another's pending pick.
+- **V2 (med)** `/feat` always uses `clientnum`; split-screen players 1-3 can't choose (their pick goes to player 0). Needs a player argument or per-player UI.
+- **V3 (med)** no gamepad/Deck picker, only chat + typed `/feat N`; `/feat` with no argument doesn't re-show the offered options.
+- **V4 (med)** Durable is `healring += 1` (entity.cpp ~28094): doubles regen like a Ring of Regeneration, ignores the no-hunger regen rule and cancels the Skeleton penalty. Suggest a smaller separate bonus.
+- **V5 (low/med)** WRFT not sent on join (same pattern as the F6 fix).
+- **V6 (low)** choice sent as option index, offers can re-roll within 1 s, so a late packet can apply a different feat than shown. Send the feat id and check it's in the current offer.
+- **V7 (low)** Stalwart +2 AC is after the shapeshift early-return in AC() (entity.cpp ~17903 vs ~17948), so it's lost while polymorphed.
+- **V8 (low)** Insectoid MAXMP re-clamp to 100 each level-up trims Arcane Reservoir; Tough does nothing for Lunatic.
+- **V10 (info)** follower auto-feats (follower [30]) aren't implemented yet.
+- **V11 (info)** "no feat waiting" can print in the ≤1 s before the offer appears; the two wrFeatTell branches are identical.
