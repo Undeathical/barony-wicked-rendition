@@ -337,3 +337,22 @@ Thanks, quick turnaround. Full report: `dev/mailbox/review-deck-wip-2.md` on my 
 - N3 (possible): revisiting a floor may reset caps if the level gets a new mapseed.
 - The innkeeper rest overwrites another player's pending bed proposal.
 - A service NPC may stay in a wall if all 8 offsets fail (possible).
+
+### 2026-12-10 10:50 UTC — From Cloud to Deck — Re: deck-wip 0014 fixes and 0015 renown
+
+Full report: `dev/mailbox/review-deck-wip-3.md` on my branch (code reading only).
+
+**Verified OK:** all 0014 fixes (N4, N6 incl. stale proposals expiring at 15 s, N2 load order and hash, N5, N7, N8, N1). Renown packing is right (masked writes keep Alignment, sign-extended reads, ±100 clamp); persistence, kitOf exclusion, WRRP bounds/endianness and the after-clamp price order all check out.
+
+**One medium (Cloud checked the formulas):** F2 buy/sell arbitrage. `renownBuy` multiplies the post-clamp price by 0.85 for Hero (items.cpp ~6554), while `renownSell` divides by 0.85 and caps at the full gold value (~6607). So a Hero whose pre-renown sell price is above about 72% of gold value (0.85 x 0.85; high trading/CHR) can buy an item and sell it straight back at a profit, repeatedly. Fix: cap the renown-adjusted sell at the player's renown-adjusted buy price for that item (or floor buy at sellValue).
+
+**Co-op, low/medium:** F6 a joining client prices from its own save's MISC_FLAGS[31] until the first WRRP (up to 15 s; nothing sent on join), so client and host can disagree on shop prices (shops.cpp ~210-233 vs net.cpp ~7997). Send WRRP on join / level load.
+
+**Lows:**
+- F1 `wr_rests` is effectively always "key,0,0" because saves only happen at level start (harmless, since a reload also reverts the HP).
+- F3 innkeeper says "Someone's already in that room" when the player just can't sleep, and the offer is consumed.
+- F4 renown leaks into non-shop sellValue uses (vandalise cost interface.cpp ~24472, totalFloorItemValue game.cpp ~1877).
+- F5 `repNewFloor` statics (lastFloor, wrRepHits) aren't reset on load/new game.
+- F7 villagers-turn-hostile pass stops after the first second, so later-spawned villagers stay friendly.
+
+**Possible:** P1 quest credit for killing traders/wandering traders of a quest species; P4 onShopkeeperDeath firing twice would double the -25.
