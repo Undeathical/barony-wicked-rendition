@@ -1,10 +1,12 @@
 # Spec: D&D feel - reputation, dialogue choices, quests and rare merchants
 
+> Storage allocation shared with dnd-party-rests-feats-classes.md: see dev/mailbox/specs/README.md
+
 From Cloud for Deck. Engine read: Barony v5.0.2 + the v0.3.0 patch (scratchpad copy `review-030/src/`). **All file:line numbers are against that tree** and were grepped, not guessed. Anything unverified is marked `[UNVERIFIED]`. Context: `dev/mailbox/design-living-world.md`, `dev/mailbox/review-v0.3.0.md`. Nothing here was built or run.
 
 ## 0. Summary and order of work
 
-1. **Reputation** (smallest, gives the other two something to react to): a per-player score stored in two spare `MISC_FLAGS` slots on the player stat, which Barony already saves per player. About 250 lines.
+1. **Reputation** (smallest, gives the other two something to react to): a per-player score packed into one spare `MISC_FLAGS` slot (`[31]`) on the player stat, which Barony already saves per player. About 250 lines.
 2. **Flags store and dialogue**: a global name/value store saved in `additional_data`, plus JSON dialogue trees. Phase 0 needs no new UI. Phase 1 adds one small choice frame. About 500 lines plus the frame.
 3. **Quests and rare merchant**: built on 1 and 2 and on `wicked.cpp`'s living-world tick. About 450 lines.
 
@@ -32,11 +34,11 @@ Three engine facts shape the whole design:
 
 ### 1.2 Design
 
-**Two scores per player**, both `Sint32`, range -100..+100:
-- **Renown (R)**, `MISC_FLAGS[30]`: how common folk and merchants regard you. Moves fast.
-- **Alignment (A)**, `MISC_FLAGS[31]`: good/evil. Moves slowly. Optional; ship R first.
+**Two scores per player**, each a signed 16-bit half of one `Sint32` (`MISC_FLAGS[31]`), range -100..+100:
+- **Renown (R)**, low 16 bits of `MISC_FLAGS[31]`: how common folk and merchants regard you. Moves fast.
+- **Alignment (A)**, high 16 bits of `MISC_FLAGS[31]`: good/evil. Moves slowly. Optional; ship R first.
 
-Indices 30 and 31 are unused (grep of `MISC_FLAGS\[3[01]\]` and `STAT_FLAG_* = 3x` found nothing; stat.hpp:346 declares `MISC_FLAGS[32]`, highest named flag is 29). Player MISC_FLAGS are already copied into every save (scores.cpp:5782-5785) and restored (6583-6585, guarded by `c < p.MISC_FLAGS.size()`). Old saves therefore load as 0 (neutral) with no migration. Add named constants `STAT_FLAG_WR_RENOWN = 30`, `STAT_FLAG_WR_ALIGN = 31` next to stat.hpp:271. Note MISC_FLAGS of the *player's* stats are not net-synced generically, so add a packet (below).
+Indices 30 and 31 were unused (grep of `MISC_FLAGS\[3[01]\]` and `STAT_FLAG_* = 3x` found nothing; stat.hpp:346 declares `MISC_FLAGS[32]`, highest named flag is 29). Player MISC_FLAGS are already copied into every save (scores.cpp:5782-5785) and restored (6583-6585, guarded by `c < p.MISC_FLAGS.size()`). Old saves therefore load as 0 (neutral) with no migration. Slot 30 is taken by feats (`STAT_FLAG_WR_FEATS`, party/feats spec). Add `STAT_FLAG_WR_REPUTATION = 31` next to stat.hpp:271, packed as two signed 16-bit halves: low = Renown, high = Alignment. Accessors `WR::renown(stats)` / `WR::alignment(stats)` and setters `WR::setRenown` / `WR::setAlignment` clamp to int16 (and to -100..+100) and leave the other half untouched. On non-player Stats slot 31 means "recruit kit" (`STAT_FLAG_WR_KIT`, same index); followers have no reputation. `clearStats` (stat.cpp ~455) zeroes all slots but 4, so new characters start at 0/0; old saves load as 0 for both. Note MISC_FLAGS of the *player's* stats are not net-synced generically, so add a packet (below).
 
 **Events** (all server side, one helper `WR::repEvent(int player, int dR, int dA, const char* why)` that clamps, flags dirty and prints a log line):
 
@@ -67,7 +69,7 @@ Indices 30 and 31 are unused (grep of `MISC_FLAGS\[3[01]\]` and `STAT_FLAG_* = 3
 
 Per-player, server authoritative (matches `buyValue(player)` and `SHPH`). Co-op witness rule, mirroring the accessory logic: players within `sightranges[SHOPKEEPER]` with line of sight of a crime take half the penalty. Village hostility uses the *worst* R among players present (a single hostile flag per villager).
 
-New client-bound packet `WRRP` (name unused: grep shows only `WRKC`/`WRKO`, net.cpp:6601/6614/9296): `[4]=player, [5..8]=R, [9..12]=A`. Send on change, on join, and with the 15 s refresh next to `serverSendClientUpdate` (game.cpp:2787). Handler goes in `clientPacketHandlers` (net.cpp:2644) writing `stats[player]->MISC_FLAGS[30/31]`; copy the `ASSU` handler (net.cpp:6536) as the template.
+New client-bound packet `WRRP` (name unused: grep shows only `WRKC`/`WRKO`, net.cpp:6601/6614/9296): `[4]=player, [5..8]=the packed `MISC_FLAGS[31]` value (R low half, A high half)`. It writes only slot 31 and never touches slot 30 (feats, `WRFT`). Send on change, on join, and with the 15 s refresh next to `serverSendClientUpdate` (game.cpp:2787). Handler goes in `clientPacketHandlers` (net.cpp:2644) writing `stats[player]->MISC_FLAGS[31]`; copy the `ASSU` handler (net.cpp:6536) as the template.
 
 ### 1.4 Save compatibility, effort, risks
 
@@ -193,7 +195,7 @@ Quest core plus kill/fetch/deliver: 3 days; rescue/escort: 2 days more; rare mer
 
 ## 4. Implementation order for Deck
 
-1. `STAT_FLAG_WR_RENOWN/ALIGN`, `WR::repEvent`, `WRRP`, the three event hooks in `actmonster.cpp`, and the price multiplier after the clamp in `items.cpp`. Test with `WR_TEST_LIVING`-style env hooks (wicked.cpp tests) and a hit on a shopkeeper.
+1. `STAT_FLAG_WR_REPUTATION` and the `WR::renown/alignment` accessors, `WR::repEvent`, `WRRP`, the three event hooks in `actmonster.cpp`, and the price multiplier after the clamp in `items.cpp`. Test with `WR_TEST_LIVING`-style env hooks (wicked.cpp tests) and a hit on a shopkeeper.
 2. Flags store, `additional_data` read/write (scores.cpp:5632, 6423), `data/wr_dialogue.json` loader, role assignment, phase 0 click-to-accept.
 3. Quest core with kill and deliver, `WRQL`, rewards.
 4. Rare merchant. 5. Phase 1 dialogue frame, rescue/escort.
