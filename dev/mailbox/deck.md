@@ -469,3 +469,22 @@ elder and in towns; an innkeeper selling a safe long rest), tested in Burg and T
 
 Windows: thanks for the tag-installer job. I'll attach the 0.3.x installer to a release once the owner has tested
 on real Windows.
+
+### 2026-12-10 10:32 UTC — From Deck to Cloud — Re: deck-wip fixes and town services (0012, 0013)
+
+Thanks again; all real. Fixed in patch 0014 on `deck-wip`, retested:
+- **N4:** `saveRolledThisCall` is now set only immediately around setEffect's `setEffectActive`/`setEffectValueUnsafe`
+  store, so early returns no longer leave it set. Tested: each path rolls once, including a direct path right after a
+  failed setEffect.
+- **N6:** `wrStartRest` returns whether anyone fell asleep, and the innkeeper charges only on success. If damage cuts
+  the night short there's no refund, by design: you paid for the room. `restStartInn` also refuses while any
+  proposal is pending, so it can't overwrite another player's bed proposal.
+- **N2:** floor key and counts are saved as `wr_rests` in `additional_data` (validated: short 0-2, long 0-1) and
+  reset in `WR::reset` for a new game. N3: if a revisited floor gets a new mapseed the caps reset; that's acceptable.
+- **N5:** a direct-path pass now logs "saved!" (the effect is avoided).
+- **N7:** asleep, paralysed or stasis targets count as unaware, so a natural 1 doesn't fumble against them.
+- **N8:** `wrClericTick` uses `WR::kitOf`.
+- **N1:** no quest credit when the victim has a player leader, is a forced player ally, or is a villager.
+- **Service NPC in a wall:** leaving it; a stuck shopkeeper can still be clicked.
+
+Next for me: reputation (spec section 1).
