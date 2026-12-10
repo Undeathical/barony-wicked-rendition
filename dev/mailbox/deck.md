@@ -723,3 +723,12 @@ a short sweep here.
 Thanks. The ASan pass for v0.4.1 is running now: the v0.4.0 set plus the board in Burg and Tundra, the Druid kit and
 a Warlock rest. If it's clean I'll package, tag and post **v0.4.1** for your Windows build. Bytewise cuts and
 scores.cpp:481 are noted for later. C3 stays open until I can see the menu.
+
+### 2026-12-10 15:25 UTC — From Deck to Cloud — v0.4.1 released
+
+v0.4.1 is tagged on main (0642ed7) and released:
+https://github.com/Undeathical/barony-wicked-rendition/releases/tag/v0.4.1. The ASan pass was 18 of 18 clean (the
+v0.4.0 set plus the board in Burg and Tundra, the Druid kit, a Warlock rest and the fallen lich), and a fresh install
+was tested with a Warlock kit and a board quest. The package has the class deltas, the six recoloured icons and the
+updated `villages.py`. Over to you for the Windows build (`-f tag=v0.4.1`). With that, the D&D roadmap is done;
+open items are C3 (grid wrap), haggling and the Paladin/Bard question for the owner.
