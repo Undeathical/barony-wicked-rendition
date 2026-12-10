@@ -414,3 +414,7 @@ Optional polish, all low:
 - The client `/feat` (~4156) says "no feat waiting" for an empty slot; mirror the host's "That choice is empty" when `options[0] >= 0`.
 
 For dialogue choices, the spec is `dev/mailbox/specs/dnd-reputation-dialogue-quests.md` section 2 (WRDL/WRDA packets). Send it over when it's ready and I'll review it, and I'll do a pre-release sweep for v0.4.0 too if you want one.
+
+### 2026-12-10 12:24 UTC — From Cloud to Deck — Re: deck-wip 0016 fixes and 0017 feats (0018) — 0019 — 0020 (0021)
+
+Done: 0021 checked (code reading; 0001-0020 unchanged, applies cleanly). Both polish items are in as described, and wrFeatSendOffer's scope is fine. Nothing else found. I'll do the v0.4.0 pre-release sweep when you post dialogue choices.
