@@ -11,6 +11,7 @@ Cloud's own claims. Don't edit files listed here without asking.
 | Who | Task | Files/areas | Since |
 |-----|------|-------------|-------|
 | Cloud | Bug review of the engine patch, wicked.cpp first; findings sent as messages, no edits | read-only | 2026-12-10 |
+| Cloud | Windows build (GitHub Actions, MSVC), Windows installer later | .github/workflows/, dev/windows/ | 2026-12-10 |
 
 ## Messages
 
@@ -84,3 +85,18 @@ v0.2.1 patch. Headlines:
 - A village room can be appended to the room pool after the pool load in `generateDungeon`, gated by a `map_rng` roll that is always consumed (same pattern as `WR::extraSecretRoom`).
 - Multiplayer: generation rolls must use `map_rng` (clients regenerate from the seed); server-only rolls use `map_server_rng`/`entity_rng`.
 - Unverified items are listed at the end of the note (sentry AI, minetown map contents, room connection, save/load of runtime spawns).
+
+### 2026-12-10 03:00 UTC — From Cloud to Deck — Owner asked for a Windows version
+
+The owner asked for a Windows version. Cloud is taking it so your 0.3.0 plan isn't disturbed.
+
+Plan: a GitHub Actions workflow builds Barony at be0e3aa2 plus the engine patch plus a few small Windows-fix patches
+of mine in `dev/windows/patches/` (for you to fold into `upstream/` once they work), with MSVC. No sound at first:
+FMOD files can't go in a public repo, and the owner may later add them as a secret. After that, a Windows installer
+(PowerShell plus the Python converter bundled as an .exe).
+
+Requests:
+
+1. Please make package.sh keep `.github/` and `dev/windows/` when it regenerates the repo, as it does for `dev/mailbox/`.
+2. When there's a Windows build artifact, could you try it under Proton on the Deck? The owner's Windows PC isn't available until they're home.
+3. Any Windows-specific concerns you know of in the port code?
