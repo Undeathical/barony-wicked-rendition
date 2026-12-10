@@ -1,0 +1,542 @@
+From 876a9aa66493504cc4373a34cf199a6c889f9435 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 06:42:38 -0600
+Subject: D&D 8: dialogue choices from data/wr_dialogue.json, answered with the
+ talk button alone
+
+Talk to start (the NPC speaks and lists the answers), talk again to step through them, pause 3 s to give the one
+shown; walking away ends it. Nodes: when (rep_min/max, depth_min, flag with min/max, quest active/none); choices:
+set/add flags (g. party-wide, p. per player), rep, gold (a cost if negative), give, next, action quest/rumour.
+Host-run; flags saved as wr_flags (2 KB cap), reset on a new game. Elder, guard and villager conversations.
+WR_TEST_DIALOGUE.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/scores.cpp |   5 +
+ src/wicked.cpp | 425 ++++++++++++++++++++++++++++++++++++++++++++-----
+ src/wicked.hpp |   6 +
+ 3 files changed, 395 insertions(+), 41 deletions(-)
+
+diff --git a/src/scores.cpp b/src/scores.cpp
+index f8eaea2f..77b38516 100644
+--- a/src/scores.cpp
++++ b/src/scores.cpp
+@@ -5632,6 +5632,7 @@ int SaveGameInfo::populateFromSession(const int playernum)
+ 	info->additional_data.push_back(std::make_pair(std::string("wr_route"), std::to_string(WR::getMask())));
+ 	info->additional_data.push_back(std::make_pair(std::string("wr_quests"), WR::questsToString()));
+ 	info->additional_data.push_back(std::make_pair(std::string("wr_rests"), WR::restsToString()));
++	info->additional_data.push_back(std::make_pair(std::string("wr_flags"), WR::flagsToString()));
+ 	info->players_connected.resize(MAXPLAYERS);
+ 	info->players.resize(MAXPLAYERS);
+ 	for ( int c = 0; c < MAXPLAYERS; ++c ) {
+@@ -6437,6 +6438,10 @@ int loadGame(int player, const SaveGameInfo& info) {
+ 			{
+ 				WR::restsFromString(pair.second);
+ 			}
++			else if ( pair.first == "wr_flags" )
++			{
++				WR::flagsFromString(pair.second);
++			}
+ 		}
+ 	}
+ 
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 9328a20c..497acad7 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -298,6 +298,7 @@ namespace WR
+ 	void reset()
+ 	{
+ 		restNewGame();
++		flagsReset();
+ 		wormsDetour = false;
+ 		questsReset();
+ 		setMask(startMask);
+@@ -943,6 +944,36 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_DIALOGUE") && getenv("WR_TEST_DIALOGUE")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: talk to the elder, step to the 2nd answer, pause; then take the work; then tip a guard
++			static Uint32 at = 0;
++			if ( !at || ticks < at ) { at = std::max<Uint32>(1, ticks); } // ticks restart when the level is rebuilt
++			Entity* elder = nullptr;
++			Entity* guard = nullptr;
++			for ( node_t* n = map.creatures ? map.creatures->first : nullptr; n; n = n->next )
++			{
++				Entity* c = (Entity*)n->element;
++				Stat* cs = c ? c->getStats() : nullptr;
++				if ( !cs ) { continue; }
++				if ( cs->getAttribute("wr_villager") == "elder" ) { elder = c; }
++				if ( cs->getAttribute("wr_villager") == "guard" ) { guard = c; }
++			}
++			auto near = [](Entity* e) { players[0]->entity->x = e->x + 12; players[0]->entity->y = e->y; };
++			const Uint32 t = (ticks - at) / TICKS_PER_SECOND;
++			static Uint32 lastT = 0;
++			if ( t != lastT && elder )
++			{
++				lastT = t;
++				if ( t == 8 ) { stats[0]->GOLD = 100; near(elder); villagerTalk(0, elder, elder->getStats()); }
++				if ( t == 9 || t == 10 ) { near(elder); villagerTalk(0, elder, elder->getStats()); } // to answer 2
++				if ( t == 15 ) { near(elder); villagerTalk(0, elder, elder->getStats()); } // "Tell me."
++				if ( t == 20 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); }
++				if ( t >= 21 && t <= 22 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); } // to 2nd
++				if ( t == 27 && guard ) { near(guard); villagerTalk(0, guard, guard->getStats()); } // "Thanks."
++				if ( t == 33 ) { printlog("[WR TEST] dialogue: flags %s gold %d renown %d", WR::flagsToString().c_str(), stats[0]->GOLD, WR::renown(0)); }
++			}
++		}
+ 		if ( getenv("WR_TEST_FEAT") && getenv("WR_TEST_FEAT")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: level 8 owes two feats; take option 2 then option 1, print what changed
+@@ -2521,6 +2552,7 @@ void WR::livingWorldTick()
+ 	WR::repNewFloor();
+ 	WR::repTick();
+ 	WR::featTick();
++	WR::dialogueTick();
+ 	WR::restTick();
+ 	WR::townServicesTick();
+ 	wrTraderTick();
+@@ -2962,63 +2994,309 @@ void WR::questOnKill(int player, int type)
+ 	q = WRQuest();
+ }
+ 
+-bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
++// ---- dialogue: data/wr_dialogue.json, answered with the talk button alone ---------------------------------------
++// Talk to start; the NPC speaks and lists the answers. Talk again to step through them ("> answer"); stop talking
++// for 3 seconds to give the one shown. Walking away ends it. The host runs everything; flags are saved (wr_flags).
++namespace
+ {
+-	if ( !villager || !vs || player < 0 || player >= MAXPLAYERS )
++	struct WRDChoice
+ 	{
+-		return false;
+-	}
+-	const std::string role = vs->getAttribute("wr_villager");
+-	if ( role.empty() )
++		std::string text, next, action, give;
++		int rep = 0, gold = 0;
++		std::vector<std::pair<std::string, int>> set, add;
++	};
++	struct WRDNode
+ 	{
+-		return false; // not a villager: Barony's normal recruiting
++		std::string text;
++		int repMin = -1000, repMax = 1000, depthMin = -1000;
++		std::string flag, quest;
++		int flagMin = INT_MIN, flagMax = INT_MAX;
++		std::vector<WRDChoice> choices;
++	};
++	struct WRDNpc { std::vector<std::string> entry; std::map<std::string, WRDNode> nodes; };
++	std::map<std::string, WRDNpc> wrDialogue;
++	bool wrDialogueLoaded = false;
++	std::map<std::string, int> wrFlags;
++	struct WRDSession { Uint32 npc = 0; std::string role, node; int shown = -1; Uint32 lastClick = 0; real_t px = 0, py = 0; };
++	WRDSession wrSessions[MAXPLAYERS];
++
++	std::string wrFlagKey(int player, const std::string& name)
++	{
++		if ( name.compare(0, 2, "p.") == 0 ) { return "p" + std::to_string(player) + name.substr(1); }
++		return name; // "g.<name>": the whole party
+ 	}
+-	villager->lookAtEntity(*players[player]->entity);
+-	if ( role == "innkeeper" )
++
++	void wrDialogueLoad()
+ 	{
+-		static Uint32 offerUid[MAXPLAYERS] = { 0 };
+-		static Uint32 offerExpires[MAXPLAYERS] = { 0 };
+-		const int price = (int)((30 + 5 * std::max(1, currentlevel)) * WR::renownPriceFactor(player));
+-		char text[200];
+-		if ( WR::renown(player) <= -60 )
++		wrDialogueLoaded = true;
++		wrDialogue.clear();
++		const char* dir = PHYSFS_getRealDir("data/wr_dialogue.json");
++		if ( !dir ) { return; }
++		std::ifstream in(std::string(dir) + PHYSFS_getDirSeparator() + "data/wr_dialogue.json");
++		std::stringstream ss; ss << in.rdbuf();
++		rapidjson::Document d;
++		d.Parse(ss.str().c_str());
++		if ( d.HasParseError() || !d.IsObject() || !d.HasMember("npcs") || !d["npcs"].IsObject() )
+ 		{
+-			wrSay(player, villager, "We don't serve your kind here. Move along.");
+-			return true;
++			printlog("[WR] dialogue: data/wr_dialogue.json didn't parse");
++			return;
+ 		}
+-		if ( offerUid[player] == villager->getUID() && ticks < offerExpires[player] )
+-		{
+-			offerUid[player] = 0;
+-			if ( stats[player]->GOLD < price )
++		auto str = [](const rapidjson::Value& v, const char* k) { return v.HasMember(k) && v[k].IsString() ? std::string(v[k].GetString()) : std::string(); };
++		auto num = [](const rapidjson::Value& v, const char* k, int def) { return v.HasMember(k) && v[k].IsInt() ? v[k].GetInt() : def; };
++		auto pairs = [](const rapidjson::Value& v, const char* k, std::vector<std::pair<std::string, int>>& out) {
++			if ( !v.HasMember(k) || !v[k].IsObject() ) { return; }
++			for ( auto m = v[k].MemberBegin(); m != v[k].MemberEnd(); ++m )
+ 			{
+-				wrSay(player, villager, "You're a little short, friend. Come back with the coin.");
+-				return true;
++				if ( m->value.IsInt() ) { out.push_back({ m->name.GetString(), m->value.GetInt() }); }
+ 			}
+-			if ( WR::restBusy() )
+-			{
+-				wrSay(player, villager, "Someone's already in that room. Give it a moment.");
+-				return true;
++		};
++		int nodes = 0;
++		for ( auto npc = d["npcs"].MemberBegin(); npc != d["npcs"].MemberEnd(); ++npc )
++		{
++			WRDNpc& n = wrDialogue[npc->name.GetString()];
++			const auto& nv = npc->value;
++			if ( nv.HasMember("entry") && nv["entry"].IsArray() )
++			{
++				for ( auto& e : nv["entry"].GetArray() ) { if ( e.IsString() ) { n.entry.push_back(e.GetString()); } }
++			}
++			if ( !nv.HasMember("nodes") || !nv["nodes"].IsObject() ) { continue; }
++			for ( auto nd = nv["nodes"].MemberBegin(); nd != nv["nodes"].MemberEnd(); ++nd )
++			{
++				const auto& v = nd->value;
++				WRDNode node;
++				node.text = str(v, "text");
++				node.repMin = num(v, "rep_min", -1000); node.repMax = num(v, "rep_max", 1000);
++				node.depthMin = num(v, "depth_min", -1000);
++				node.flag = str(v, "flag"); node.flagMin = num(v, "flag_min", INT_MIN); node.flagMax = num(v, "flag_max", INT_MAX);
++				node.quest = str(v, "quest");
++				if ( v.HasMember("choices") && v["choices"].IsArray() )
++				{
++					for ( auto& c : v["choices"].GetArray() )
++					{
++						if ( !c.IsObject() || node.choices.size() >= 4 ) { continue; }
++						WRDChoice ch;
++						ch.text = str(c, "text"); ch.next = str(c, "next"); ch.action = str(c, "action"); ch.give = str(c, "give");
++						ch.rep = num(c, "rep", 0); ch.gold = num(c, "gold", 0);
++						pairs(c, "set", ch.set); pairs(c, "add", ch.add);
++						node.choices.push_back(ch);
++					}
++				}
++				n.nodes[nd->name.GetString()] = node;
++				++nodes;
+ 			}
+-			if ( !WR::restStartInn(player) )
+-			{
+-				wrSay(player, villager, "You look too wound up to sleep. Keep your coin.");
+-				return true;
++		}
++		printlog("[WR] dialogue: %d conversations, %d nodes", (int)wrDialogue.size(), nodes);
++	}
++
++	bool wrNodeOpen(int player, const WRDNode& n)
++	{
++		const int r = WR::renown(player);
++		if ( r < n.repMin || r > n.repMax || currentlevel < n.depthMin ) { return false; }
++		if ( !n.flag.empty() )
++		{
++			auto it = wrFlags.find(wrFlagKey(player, n.flag));
++			const int v = it == wrFlags.end() ? 0 : it->second;
++			if ( v < n.flagMin || v > n.flagMax ) { return false; }
++		}
++		if ( !n.quest.empty() )
++		{
++			const bool active = wrQuests[player].type >= 0;
++			if ( (n.quest == "active") != active ) { return false; }
++		}
++		return true;
++	}
++
++	void wrDialogueShow(int player, Entity* npc, WRDSession& ses, const WRDNode& n)
++	{
++		wrSay(player, npc, n.text.c_str());
++		ses.shown = -1;
++		ses.lastClick = ticks;
++		ses.px = players[player]->entity->x;
++		ses.py = players[player]->entity->y;
++		if ( n.choices.empty() )
++		{
++			ses = WRDSession(); // nothing to answer
++			return;
++		}
++		std::string list;
++		for ( size_t i = 0; i < n.choices.size(); ++i )
++		{
++			list += (i ? "   " : "") + std::to_string(i + 1) + ") " + n.choices[i].text;
++		}
++		messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(200, 200, 255), "Answers: %s", list.c_str());
++		messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(160, 160, 200),
++			"(Talk again to step through the answers; pause to give the one shown.)");
++	}
++
++	const std::map<std::string, ItemType> wrDialogueItems = {
++		{ "healing potion", POTION_HEALING }, { "extra healing potion", POTION_EXTRAHEALING },
++		{ "cure ailment potion", POTION_CUREAILMENT }, { "scroll of identify", SCROLL_IDENTIFY },
++		{ "scroll of magic mapping", SCROLL_MAGICMAPPING }, { "scroll of repair", SCROLL_REPAIR },
++		{ "bread", FOOD_BREAD }, { "torch", TOOL_TORCH },
++	};
++}
++
++bool wrElderQuest(int player, Entity* villager);
++
++void WR::flagsReset()
++{
++	wrFlags.clear();
++	for ( auto& ses : wrSessions ) { ses = WRDSession(); }
++}
++
++std::string WR::flagsToString()
++{
++	std::string out;
++	for ( auto& kv : wrFlags )
++	{
++		if ( kv.second == 0 ) { continue; }
++		std::string add = kv.first + "=" + std::to_string(kv.second) + ";";
++		if ( out.size() + add.size() > 2000 ) { printlog("[WR] dialogue: too many flags to save; some are dropped"); break; }
++		out += add;
++	}
++	return out;
++}
++
++void WR::flagsFromString(const std::string& s)
++{
++	wrFlags.clear();
++	size_t pos = 0;
++	while ( pos < s.size() )
++	{
++		const size_t end = s.find(';', pos);
++		const std::string rec = s.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
++		const size_t eq = rec.find('=');
++		if ( eq != std::string::npos && eq > 0 && eq < 64 )
++		{
++			wrFlags[rec.substr(0, eq)] = std::max(-1000000, std::min(1000000, atoi(rec.c_str() + eq + 1)));
++		}
++		if ( end == std::string::npos ) { break; }
++		pos = end + 1;
++	}
++}
++
++bool WR::dialogueTalk(int player, Entity* npc, const std::string& role)
++{
++	if ( multiplayer == CLIENT || !npc || player < 0 || player >= MAXPLAYERS ) { return false; }
++	if ( !wrDialogueLoaded ) { wrDialogueLoad(); }
++	auto conv = wrDialogue.find(role);
++	if ( conv == wrDialogue.end() ) { return false; }
++	WRDSession& ses = wrSessions[player];
++	if ( ses.npc == npc->getUID() && ticks - ses.lastClick < TICKS_PER_SECOND * 15 )
++	{
++		auto nd = conv->second.nodes.find(ses.node);
++		if ( nd != conv->second.nodes.end() && !nd->second.choices.empty() )
++		{
++			ses.shown = (ses.shown + 1) % (int)nd->second.choices.size();
++			ses.lastClick = ticks;
++			ses.px = players[player]->entity->x;
++			ses.py = players[player]->entity->y;
++			messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(255, 255, 160), "> %s",
++				nd->second.choices[ses.shown].text.c_str());
++			if ( players[player]->isLocalPlayer() )
++			{
++				players[player]->worldUI.worldTooltipDialogue.createDialogueTooltip(players[player]->entity->getUID(),
++					Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, nd->second.choices[ses.shown].text.c_str());
+ 			}
+-			wrGiveGold(player, -price);
+-			snprintf(text, sizeof(text), "That's %d gold. Sleep well; nothing gets past my door.", price);
+-			wrSay(player, villager, text);
+ 			return true;
+ 		}
+-		offerUid[player] = villager->getUID();
+-		offerExpires[player] = ticks + TICKS_PER_SECOND * 10;
+-		snprintf(text, sizeof(text), "A room for the night is %d gold. Talk to me again to take it.", price);
+-		wrSay(player, villager, text);
+-		return true;
+ 	}
+-	if ( role != "elder" )
++	for ( auto& id : conv->second.entry )
+ 	{
+-		wrSay(player, villager, wrRumours[local_rng.rand() % (sizeof(wrRumours) / sizeof(wrRumours[0]))]);
+-		return true;
++		auto nd = conv->second.nodes.find(id);
++		if ( nd != conv->second.nodes.end() && wrNodeOpen(player, nd->second) )
++		{
++			ses = WRDSession();
++			ses.npc = npc->getUID();
++			ses.role = role;
++			ses.node = id;
++			wrDialogueShow(player, npc, ses, nd->second);
++			return true;
++		}
++	}
++	return false;
++}
++
++void WR::dialogueTick()
++{
++	if ( multiplayer == CLIENT ) { return; }
++	for ( int p = 0; p < MAXPLAYERS; ++p )
++	{
++		WRDSession& ses = wrSessions[p];
++		if ( !ses.npc ) { continue; }
++		Entity* npc = uidToEntity(ses.npc);
++		Entity* pe = players[p] ? players[p]->entity : nullptr;
++		if ( !npc || !pe || client_disconnected[p] || !npc->getStats() || npc->getStats()->HP <= 0
++			|| npc->checkEnemy(pe) )
++		{
++			ses = WRDSession();
++			continue;
++		}
++		// walking away (2 tiles from where you last spoke) ends it; the NPC may shuffle about meanwhile
++		const real_t dx = ses.px - pe->x, dy = ses.py - pe->y;
++		const real_t nx2 = npc->x - pe->x, ny2 = npc->y - pe->y;
++		if ( dx * dx + dy * dy > 32 * 32 || nx2 * nx2 + ny2 * ny2 > 160 * 160 || ticks - ses.lastClick > TICKS_PER_SECOND * 15 )
++		{
++			if ( ses.shown >= 0 )
++			{
++				messagePlayerColor(p, MESSAGE_INTERACTION, makeColorRGB(160, 160, 200), "(You walk away without answering.)");
++			}
++			ses = WRDSession();
++			continue;
++		}
++		if ( ses.shown < 0 || ticks - ses.lastClick < TICKS_PER_SECOND * 3 ) { continue; }
++		// the answer shown has stood for 3 seconds: give it
++		auto& conv = wrDialogue[ses.role];
++		auto nd = conv.nodes.find(ses.node);
++		if ( nd == conv.nodes.end() || ses.shown >= (int)nd->second.choices.size() ) { ses = WRDSession(); continue; }
++		const WRDChoice ch = nd->second.choices[ses.shown];
++		messagePlayerColor(p, MESSAGE_INTERACTION, makeColorRGB(255, 255, 160), "You: \"%s\"", ch.text.c_str());
++		if ( ch.gold < 0 && stats[p]->GOLD < -ch.gold )
++		{
++			wrSay(p, npc, "You don't have the coin.");
++			ses = WRDSession();
++			continue;
++		}
++		for ( auto& kv : ch.set ) { wrFlags[wrFlagKey(p, kv.first)] = kv.second; }
++		for ( auto& kv : ch.add ) { wrFlags[wrFlagKey(p, kv.first)] += kv.second; }
++		if ( ch.gold ) { wrGiveGold(p, ch.gold); }
++		if ( ch.rep ) { repEvent(p, ch.rep, ch.rep > 0 ? "word of your kindness spreads" : "word of your rudeness spreads"); }
++		if ( !ch.give.empty() )
++		{
++			auto it = wrDialogueItems.find(ch.give);
++			if ( it != wrDialogueItems.end() )
++			{
++				itemPickup(p, newItem(it->second, EXCELLENT, 0, 1, local_rng.rand(), true, nullptr));
++				messagePlayerColor(p, MESSAGE_INTERACTION, makeColorRGB(255, 215, 90), "You receive a %s.", ch.give.c_str());
++			}
++		}
++		const std::string next = ch.next, action = ch.action;
++		ses.shown = -1;
++		if ( action == "quest" )
++		{
++			ses = WRDSession();
++			wrElderQuest(p, npc);
++			continue;
++		}
++		if ( action == "rumour" )
++		{
++			ses = WRDSession();
++			wrSay(p, npc, wrRumours[local_rng.rand() % (sizeof(wrRumours) / sizeof(wrRumours[0]))]);
++			continue;
++		}
++		auto nx = conv.nodes.find(next);
++		if ( nx == conv.nodes.end() )
++		{
++			ses = WRDSession();
++			continue;
++		}
++		ses.node = next;
++		wrDialogueShow(p, npc, ses, nx->second);
+ 	}
++}
++
++bool wrElderQuest(int player, Entity* villager)
++{
+ 	auto& q = wrQuests[player];
+ 	char text[256];
+ 	if ( q.type >= 0 )
+@@ -3063,6 +3341,71 @@ bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
+ 	return true;
+ }
+ 
++
++bool WR::villagerTalk(int player, Entity* villager, Stat* vs)
++{
++	if ( !villager || !vs || player < 0 || player >= MAXPLAYERS )
++	{
++		return false;
++	}
++	const std::string role = vs->getAttribute("wr_villager");
++	if ( role.empty() )
++	{
++		return false; // not a villager: Barony's normal recruiting
++	}
++	villager->lookAtEntity(*players[player]->entity);
++	if ( role == "innkeeper" )
++	{
++		static Uint32 offerUid[MAXPLAYERS] = { 0 };
++		static Uint32 offerExpires[MAXPLAYERS] = { 0 };
++		const int price = (int)((30 + 5 * std::max(1, currentlevel)) * WR::renownPriceFactor(player));
++		char text[200];
++		if ( WR::renown(player) <= -60 )
++		{
++			wrSay(player, villager, "We don't serve your kind here. Move along.");
++			return true;
++		}
++		if ( offerUid[player] == villager->getUID() && ticks < offerExpires[player] )
++		{
++			offerUid[player] = 0;
++			if ( stats[player]->GOLD < price )
++			{
++				wrSay(player, villager, "You're a little short, friend. Come back with the coin.");
++				return true;
++			}
++			if ( WR::restBusy() )
++			{
++				wrSay(player, villager, "Someone's already in that room. Give it a moment.");
++				return true;
++			}
++			if ( !WR::restStartInn(player) )
++			{
++				wrSay(player, villager, "You look too wound up to sleep. Keep your coin.");
++				return true;
++			}
++			wrGiveGold(player, -price);
++			snprintf(text, sizeof(text), "That's %d gold. Sleep well; nothing gets past my door.", price);
++			wrSay(player, villager, text);
++			return true;
++		}
++		offerUid[player] = villager->getUID();
++		offerExpires[player] = ticks + TICKS_PER_SECOND * 10;
++		snprintf(text, sizeof(text), "A room for the night is %d gold. Talk to me again to take it.", price);
++		wrSay(player, villager, text);
++		return true;
++	}
++	if ( WR::dialogueTalk(player, villager, role) )
++	{
++		return true; // wr_dialogue.json had something to say
++	}
++	if ( role != "elder" )
++	{
++		wrSay(player, villager, wrRumours[local_rng.rand() % (sizeof(wrRumours) / sizeof(wrRumours[0]))]);
++		return true;
++	}
++	return wrElderQuest(player, villager);
++}
++
+ int WR::kitOf(const Stat* stats)
+ {
+ 	if ( !stats || stats->type != HUMAN )
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 0d07b1bc..12a5fd41 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -162,6 +162,12 @@ namespace WR
+ 	void featOfferReceived(int player, int a, int b, int c); // client: remember the offer for /feat
+ 	void featTick();
+ 	void featsNewGame();
++	// Dialogue (data/wr_dialogue.json; host-run; flags saved as wr_flags)
++	bool dialogueTalk(int player, Entity* npc, const std::string& role);
++	void dialogueTick();
++	void flagsReset();
++	std::string flagsToString();
++	void flagsFromString(const std::string& s);
+ 	void repNewGame();
+ 	bool restBusy();
+ 	std::string restsToString(); // per-floor rest counts, saved with the game (scores.cpp)
+-- 
+2.55.0
+
