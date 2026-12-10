@@ -1,0 +1,249 @@
+From 75f2a626025e13eec96edb84e8cd2cf9755835e1 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 11:08:50 -0600
+Subject: Model rebuilds after loading a mod are cached by content
+ (models_range_<hash>.cache, newest two kept): Prince of Nightmares took ~65 s
+ with a frozen screen every load. Conjurer open to every race (owner request;
+ DLC still required). WR_TEST_MODELCACHE
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/files.cpp  | 116 ++++++++++++++++++++++++++++++++++++++++++++++++-
+ src/menu.cpp   |   3 +-
+ src/scores.cpp |   3 +-
+ src/wicked.cpp |  35 +++++++++++++++
+ 4 files changed, 154 insertions(+), 3 deletions(-)
+
+diff --git a/src/files.cpp b/src/files.cpp
+index c6ccba85..638fa2db 100644
+--- a/src/files.cpp
++++ b/src/files.cpp
+@@ -1,3 +1,5 @@
++#include <filesystem>
++#include <algorithm>
+ /*-------------------------------------------------------------------------------
+ 
+ 	BARONY
+@@ -4129,10 +4131,115 @@ static ConsoleCommand ccmd_writeModelCache("/write_model_cache", "",
+ 	});
+ #endif
+ 
++// Wicked Rendition: loading a mod (e.g. a campaign like Prince of Nightmares) rebuilds a range of models with no
++// cache, which takes a minute or more on a Steam Deck with the screen frozen. Cache those rebuilds too, keyed by a hash
++// of the voxel data in the range, so the same mod set loads in seconds the next time and a change can't go stale.
++static Uint64 wrModelRangeKey(int start, int end)
++{
++	Uint64 h = 1469598103934665603ull ^ ((Uint64)start << 32) ^ (Uint64)end;
++	auto mix = [&h](const void* p, size_t n) {
++		const Uint8* b = (const Uint8*)p;
++		for ( size_t i = 0; i < n; ++i ) { h = (h ^ b[i]) * 1099511628211ull; }
++	};
++	for ( int c = start; c < end; ++c )
++	{
++		voxel_t* m = models[c];
++		if ( !m ) { mix("-", 1); continue; }
++		mix(&m->sizex, sizeof(m->sizex)); mix(&m->sizey, sizeof(m->sizey)); mix(&m->sizez, sizeof(m->sizez));
++		if ( m->data && m->sizex > 0 && m->sizey > 0 && m->sizez > 0 )
++		{
++			mix(m->data, (size_t)m->sizex * m->sizey * m->sizez);
++		}
++		mix(m->palette, sizeof(m->palette));
++	}
++	return h;
++}
++
++static std::string wrModelRangeCachePath(Uint64 key)
++{
++	char name[64];
++	snprintf(name, sizeof(name), "/models_range_%016llx.cache", (unsigned long long)key);
++	return std::string(outputdir) + name;
++}
++
++static bool wrLoadModelRange(int start, int end, Uint64 key)
++{
++	File* f = openDataFile(wrModelRangeCachePath(key).c_str(), "rb");
++	if ( !f ) { return false; }
++	Uint64 fileKey = 0; Sint32 fs = 0, fe = 0;
++	bool ok = f->read(&fileKey, sizeof(fileKey), 1) == 1 && f->read(&fs, sizeof(fs), 1) == 1 && f->read(&fe, sizeof(fe), 1) == 1
++		&& fileKey == key && fs == start && fe == end;
++	std::vector<polymodel_t> loaded(end - start);
++	for ( int c = start; ok && c < end; ++c )
++	{
++		polymodel_t& cur = loaded[c - start];
++		cur.faces = nullptr;
++		ok = f->read(&cur.numfaces, sizeof(cur.numfaces), 1) == 1 && cur.numfaces <= (1 << 17);
++		if ( ok && cur.numfaces )
++		{
++			cur.faces = (polytriangle_t*)calloc(sizeof(polytriangle_t), cur.numfaces);
++			ok = cur.faces && f->read(cur.faces, sizeof(polytriangle_t), cur.numfaces) == cur.numfaces;
++		}
++	}
++	FileIO::close(f);
++	if ( !ok )
++	{
++		for ( auto& m : loaded ) { free(m.faces); }
++		printlog("[MODEL CACHE]: WR range cache unreadable; rebuilding");
++		return false;
++	}
++	for ( int c = start; c < end; ++c )
++	{
++		free(polymodels[c].faces);
++		polymodels[c] = loaded[c - start];
++	}
++	printlog("[MODEL CACHE]: loaded models %d-%d from the WR range cache", start, end);
++	return true;
++}
++
++static void wrSaveModelRange(int start, int end, Uint64 key)
++{
++	// keep the newest two range caches (a mod set and the base set it unloads back to); each is up to ~250 MB
++	try
++	{
++		std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> old;
++		for ( auto& e : std::filesystem::directory_iterator(std::filesystem::u8path(outputdir)) )
++		{
++			const std::string n = e.path().filename().u8string();
++			if ( n.rfind("models_range_", 0) == 0 && n.size() > 6 && n.compare(n.size() - 6, 6, ".cache") == 0 )
++			{
++				old.push_back({ e.last_write_time(), e.path() });
++			}
++		}
++		std::sort(old.begin(), old.end(), [](auto& a, auto& b) { return a.first > b.first; });
++		for ( size_t i = 1; i < old.size(); ++i ) { std::filesystem::remove(old[i].second); } // + the one written now = 2
++	}
++	catch ( ... ) {}
++	File* f = openDataFile(wrModelRangeCachePath(key).c_str(), "wb");
++	if ( !f ) { return; }
++	Sint32 s32 = start, e32 = end;
++	f->write(&key, sizeof(key), 1); f->write(&s32, sizeof(s32), 1); f->write(&e32, sizeof(e32), 1);
++	for ( int c = start; c < end; ++c )
++	{
++		f->write(&polymodels[c].numfaces, sizeof(polymodels[c].numfaces), 1);
++		f->write(polymodels[c].faces, sizeof(polytriangle_t), polymodels[c].numfaces);
++	}
++	FileIO::close(f);
++}
++
+ void generatePolyModels(int start, int end, bool forceCacheRebuild)
+ {
+ 	const bool generateAll = start == 0 && end == nummodels;
+     constexpr auto LARGEST_POLYMODEL_FACES_ALLOWED = (1<<17); // 131072
++	Uint64 wrRangeKey = 0;
++	if ( forceCacheRebuild && useModelCache && polymodels && start >= 0 && end <= nummodels && start < end )
++	{
++		wrRangeKey = wrModelRangeKey(start, end);
++		if ( wrLoadModelRange(start, end, wrRangeKey) )
++		{
++			return;
++		}
++	}
+ 
+ 	if ( generateAll )
+ 	{
+@@ -5167,7 +5274,14 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
+ 	}
+ #ifndef NINTENDO
+     if (useModelCache) {
+-		saveModelCache(); // Wicked Rendition: holidays too, to their own file (see modelCachePath)
++		if ( wrRangeKey )
++		{
++			wrSaveModelRange(start, end, wrRangeKey); // WR: a mod's rebuild gets its own cache
++		}
++		else
++		{
++			saveModelCache(); // Wicked Rendition: holidays too, to their own file (see modelCachePath)
++		}
+     }
+ #endif
+ 
+diff --git a/src/menu.cpp b/src/menu.cpp
+index 14e1b2f8..68252521 100644
+--- a/src/menu.cpp
++++ b/src/menu.cpp
+@@ -613,7 +613,8 @@ int isCharacterValidFromDLC(Stat& myStats, int characterClass)
+ 	{
+ 		return VALID_OK_CHARACTER; // aesthetic only option.
+ 	}
+-	if ( characterClass <= CLASS_MONK || isWickedRenditionClass(characterClass) ) // Wicked Rendition classes: any race, no DLC/unlock
++	if ( characterClass <= CLASS_MONK || isWickedRenditionClass(characterClass)
++		|| characterClass == CLASS_CONJURER ) // Wicked Rendition: these are open to any race (the Conjurer at the owner's request; its DLC is still needed)
+ 	{
+ 		return VALID_OK_CHARACTER;
+ 	}
+diff --git a/src/scores.cpp b/src/scores.cpp
+index 1b849877..e680319c 100644
+--- a/src/scores.cpp
++++ b/src/scores.cpp
+@@ -7133,7 +7133,8 @@ int SaveGameInfo::Player::isCharacterValidFromDLC()
+ 	{
+ 		return VALID_OK_CHARACTER; // aesthetic only option.
+ 	}
+-	if ( this->char_class <= CLASS_MONK || isWickedRenditionClass(this->char_class) ) // Wicked Rendition classes: any race, no DLC/unlock
++	if ( this->char_class <= CLASS_MONK || isWickedRenditionClass(this->char_class)
++		|| this->char_class == CLASS_CONJURER ) // Wicked Rendition: any race (the Conjurer: no Skeleton achievement needed)
+ 	{
+ 		return VALID_OK_CHARACTER;
+ 	}
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 6b78af53..3fd16623 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -13,6 +13,8 @@
+ #include "paths.hpp"
+ #include "net.hpp"
+ #include "shops.hpp"
++#include "init.hpp"
++#include "menu.hpp"
+ #include <sstream>
+ #include <algorithm>
+ #include <physfs.h>
+@@ -944,6 +946,34 @@ namespace WR
+ 		}
+ 		testHurtTick();
+ 		testShopTick();
++		if ( getenv("WR_TEST_MODELCACHE") && getenv("WR_TEST_MODELCACHE")[0] && players[0] && players[0]->entity )
++		{
++			// test aid: rebuild a model range twice (as loading a mod does); the second pass must come from the cache
++			static bool done = false;
++			if ( !done && players[0]->entity->ticks > TICKS_PER_SECOND * 3 )
++			{
++				done = true;
++				const int start = 1, end = std::min((int)nummodels, 600);
++				auto sum = [&]() {
++					Uint64 h = 0, faces = 0;
++					for ( int c = start; c < end; ++c )
++					{
++						faces += polymodels[c].numfaces;
++						const Uint8* b = (const Uint8*)polymodels[c].faces;
++						for ( size_t i = 0; b && i < polymodels[c].numfaces * sizeof(polytriangle_t); ++i ) { h = h * 131 + b[i]; }
++					}
++					return std::make_pair(faces, h);
++				};
++				for ( int pass = 1; pass <= 2; ++pass )
++				{
++					const Uint32 t0 = SDL_GetTicks();
++					generatePolyModels(start, end, true);
++					auto r = sum();
++					printlog("[WR TEST] model cache pass %d: %u ms, %llu faces, checksum %016llx", pass, SDL_GetTicks() - t0,
++						(unsigned long long)r.first, (unsigned long long)r.second);
++				}
++			}
++		}
+ 		if ( getenv("WR_TEST_KIT") && getenv("WR_TEST_KIT")[0] && players[0] && players[0]->entity )
+ 		{
+ 			// test aid: the starting class, stats, gear, inventory and spells
+@@ -975,6 +1005,11 @@ namespace WR
+ 					if ( it2 && itemCategory(it2) == SPELL_CAT ) { sp += std::string(it2->getName()) + "; "; }
+ 				}
+ 				printlog("[WR TEST] kit: spells %s", sp.c_str());
++				for ( int race : { RACE_HUMAN, RACE_SKELETON, RACE_GOBLIN, RACE_VAMPIRE } )
++				{
++					printlog("[WR TEST] kit: conjurer as race %d -> %d (accursed %d)", race,
++						isCharacterValidFromDLC(0, CLASS_CONJURER, race, 0), isCharacterValidFromDLC(0, CLASS_ACCURSED, race, 0));
++				}
+ 			}
+ 		}
+ 		if ( getenv("WR_TEST_BOARD") && getenv("WR_TEST_BOARD")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+-- 
+2.55.0
+
