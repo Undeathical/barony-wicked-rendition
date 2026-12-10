@@ -21,8 +21,16 @@ Linux and Steam Deck only for now.
 - **20 monsters**, about **110 items**, **2 spells** and **4 classes** (Sharpshooter, Prophet, Tourist, Lunatic)
 - Golden keys and symbols for pedestals, poisonous Burg sewage, WR's lore books
 - Fixes to bugs in the original mod (monsters never fled, Death Coil never fired, and others)
-- **New in this port:** the **Rat King**, a rare mini-boss in the Burg's sewers with his royal rats and sewer
-  roaches, who carries the **Sewer Waders**: boots that make you immune to the Burg's poisonous sewage
+- **New in this port:**
+  - Four mini-bosses with followers and unique gear:
+    - the Rat King (Burg), with the Sewer Waders: immune to sewage poison;
+    - the Yeti Chieftain (Tundra), with the yeti-fur mantle: can't be slowed;
+    - the Blood Countess (Catacombs), with the bloodstone amulet: can't bleed;
+    - the Foreman (Factory), with foreman's goggles: can't be paralysed.
+  - **A living world:** wandering adventurer parties you can recruit, travelling traders, villages to stumble on
+    in the Burg, Tundra and Farm, and busier towns.
+  - **Sound and WR's area music.**
+- **Player guide:** routes, side areas, bosses, monsters and items are all in [GUIDE.md](GUIDE.md).
 - WR's own looks for its marble gates, bloody spear traps and blue furniture; WR's class icons recoloured from
   Barony's own
 - **Your DLC works:** owned DLC is unlocked through Steam, each one separately (you don't need all of them)

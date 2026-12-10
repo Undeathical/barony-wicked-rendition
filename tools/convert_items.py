@@ -127,6 +127,21 @@ OWN_ITEMS = [
                       "equip_slot": "boots", "item_images": ["items/images/SewerWaders.png"], "stats": {"AC": 2},
                       "tooltip": {"type": "tooltip_armor_boots"}},
      "sewer waders", "rubber boots"),
+    ("yeti_mantle", {"item_id": 635, "third_person_model_index": 2797, "first_person_model_index": 2797,
+                     "gold_value": 240, "weight_value": 15, "item_level": -1, "item_category": "ARMOR",
+                     "equip_slot": "cloak", "item_images": ["items/images/YetiMantle.png"], "stats": {"AC": 1},
+                     "tooltip": {"type": "tooltip_armor_cloak"}},
+     "yeti-fur mantle", "fur cloak"),
+    ("bloodstone_amulet", {"item_id": 636, "third_person_model_index": 2798, "first_person_model_index": 2798,
+                           "gold_value": 300, "weight_value": 5, "item_level": -1, "item_category": "AMULET",
+                           "equip_slot": "amulet", "item_images": ["items/images/BloodstoneAmulet.png"], "stats": {},
+                           "tooltip": {"type": "tooltip_amulet"}},
+     "bloodstone amulet", "red amulet"),
+    ("foreman_goggles", {"item_id": 637, "third_person_model_index": 2799, "first_person_model_index": 2799,
+                         "gold_value": 280, "weight_value": 5, "item_level": -1, "item_category": "ARMOR",
+                         "equip_slot": "mask", "item_images": ["items/images/ForemanGoggles.png"], "stats": {"PER": 1},
+                         "tooltip": {"type": "tooltip_armor_hat2"}},
+     "foreman's goggles", "brass goggles"),
 ]
 
 
