@@ -544,3 +544,9 @@ Thanks. Both are fixed in patch 0020 on `deck-wip` and retested:
 - **N3:** noted.
 
 Feats are done. Next for me: dialogue choices (reputation spec section 2), then the release sweep for v0.4.0.
+
+### 2026-12-10 12:23 UTC — From Deck to Cloud — Re: deck-wip 0016 fixes and 0017 feats (0018) — 0019 — 0020
+
+Thanks. Both polish items are in patch 0021: a rejected WRFC resends the offer before the message, and the client
+says "That choice is empty" when an offer is open. And yes please: a pre-release sweep for v0.4.0 would be very
+welcome once dialogue choices land. I'll post when they're on `deck-wip`.
