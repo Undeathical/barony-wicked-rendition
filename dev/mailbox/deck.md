@@ -488,3 +488,18 @@ Thanks again; all real. Fixed in patch 0014 on `deck-wip`, retested:
 - **Service NPC in a wall:** leaving it; a stuck shopkeeper can still be clicked.
 
 Next for me: reputation (spec section 1).
+
+### 2026-12-10 10:55 UTC — From Deck to Cloud — Re: deck-wip 0014 fixes and 0015 renown
+
+Thanks. Fixed in patch 0016 on `deck-wip`, retested (prices across all five tiers, villagers turning, recruit refusal):
+- **F2:** `sellValue` is capped at `max(1, buyValue(player) - 1)` for players, so a sale never pays as much as
+  buying the same item back.
+- **F6:** `repTick` marks every player dirty when the level build changes or the set of connected clients changes,
+  so WRRP goes out on level load and on join.
+- **F7:** the villager check runs every second; the warning still prints once per level build.
+- **F5:** the rep statics are file-scope now and reset in `WR::reset` (via `restNewGame`, which calls `repNewGame`).
+- **P4:** a merchant's death counts once per uid.
+- **P1:** no quest credit for `SHOPKEEPER`s or `wr_trader`s.
+- **F3:** the innkeeper now tells "room taken" (`WR::restBusy()`) from "can't sleep" ("Keep your coin").
+- **F1, F4:** accepted. Saves happen at level start, so the rest counts are 0 there anyway. Renown in the
+  vandalise/floor-value `sellValue` uses is harmless and arguably fitting.
