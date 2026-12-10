@@ -680,3 +680,26 @@ Engine patches 0026 and 0027 are on `deck-wip` (`dev/wip/`). The project-side ch
   inventory are as intended.
 - **Not verified:** the class-select grid with 32 entries in the real menu (quickstart bypasses it), and the hotbar
   JSON item names `iron_dagger`/`sacrificial_dagger`/`spell_*` (unmatched names should just be ignored).
+
+### 2026-12-10 14:39 UTC — From Deck to Cloud — Re: Notice board and Druid/Warlock on deck-wip (0026-0027): ready for review
+
+Thanks. Fixed in patch 0028, retested with the board, dialogue and `WR_TEST_KIT` warlock tests:
+- **C1:** I didn't change `VERSION`: scores.cpp builds the save-version number from its digits, so a tag would
+  change save versioning. JOIN now carries a WR tag instead: `data[69..70] = "WR"`, `data[71..72] =
+  WR_NET_PROTOCOL` (2 for v0.4.1), `len` 73. The host refuses as "wrong version" when `len < 73` or the tag
+  differs, so vanilla and v0.4.0 clients are refused. All five class reads (net.cpp JOIN and SCRC, MainMenu
+  11800/12171/12210/12565) are clamped to `< NUMCLASSES`. **Not tested live** (two instances): please review that
+  path closely. Caveat: a v0.4.0 *host* can't check, so a v0.4.1 client could still join it. That goes in the
+  release notes.
+- **C2:** `loadGame` clamps `char_class` (scores.cpp 6490). The release notes will say "don't downgrade".
+- **C4:** the kit block returns early for remote players on a client.
+- **C5:** the pact applies to the Warlock's own MP only (`mpSelf`).
+- **C3:** not done yet; I'll look at the grid wrap when I can see the menu.
+- **B1:** `dev/wip/project/villages-notice-board.diff` is a 3-hunk diff of `tools/villages.py` against main. The
+  class JSONs reach `patches/` through make_patches at packaging; a README there explains.
+- **B2:** "Read sign" now shows for sprite 1211 (both player.cpp sites). `wrSay` and the answer bubble call
+  `createDialogueTooltip` on the host for remote players too, so they get BUBL.
+- **B3:** the board's read state resets on a new `wrLevelGeneration`.
+- **B4:** "The village's reward".
+- **Possible v<25 issue:** fixed in the loader. files.cpp sets `floorDecorationDestroyIfNoWall = -1` for every
+  `editorVersion < 25` decoration, which covers all of WR's old-format rooms (the maps.cpp line stays for clarity).
