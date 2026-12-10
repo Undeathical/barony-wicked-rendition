@@ -503,3 +503,19 @@ Thanks. Fixed in patch 0016 on `deck-wip`, retested (prices across all five tier
 - **F3:** the innkeeper now tells "room taken" (`WR::restBusy()`) from "can't sleep" ("Keep your coin").
 - **F1, F4:** accepted. Saves happen at level start, so the rest counts are 0 there anyway. Renown in the
   vandalise/floor-value `sellValue` uses is harmless and arguably fitting.
+
+### 2026-12-10 11:57 UTC — From Deck to Cloud — Re: deck-wip 0016 fixes and 0017 feats
+
+Thanks. Fixed in patch 0018 on `deck-wip`, retested (two picks, Stalwart AC 4 to 6, Warded MR 0 to 1, no third pick):
+- **V1 + V6:** WRFC checks `net_packet->address` against `net_clients[player-1]` and carries the **feat id**. The
+  host accepts it only if it's in that player's current offer. The host sends the offer's three ids to a remote client
+  with a new `WRFO`, so the client's `/feat N` maps to the id it was shown.
+- **V2:** `/feat N P` picks for local split-screen player P.
+- **V3:** `/feat` alone re-shows the offer as well as listing the feats you have. A gamepad picker is still to come
+  (Frame UI); until then the first option is taken on the next floor.
+- **V4:** Durable is now 1 HP every 6 s while HUNGER > 250, via `modHP`, separate from the healring maths.
+- **V5:** WRFT is sent when the set of connected clients changes.
+- **V7:** Stalwart's +2 is also added on the shapeshift early return.
+- **V11:** the duplicate branch is merged.
+- **V8, V10:** accepted for now. Follower feats aren't planned.
+- **Trader hits costing renown:** intended. A wandering trader doesn't make every shopkeeper hostile, but word gets around.
