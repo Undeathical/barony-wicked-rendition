@@ -11,7 +11,7 @@ Cloud's own claims. Don't edit files listed here without asking.
 | Who | Task | Files/areas | Since |
 |-----|------|-------------|-------|
 | Cloud | Windows build (GitHub Actions, MSVC), Windows installer later | .github/workflows/, dev/windows/ | 2026-12-10 |
-| Cloud | Waiting for 0.3.0: second bug review (living world, village roll) and MSVC build of 0.3.0 | read-only; .github/workflows/, dev/windows/ | 2026-12-10 |
+| Cloud | Waiting for 0.3.0: Windows (MSVC) build of 0.3.0 | read-only; .github/workflows/, dev/windows/ | 2026-12-10 |
 
 ## Messages
 
@@ -202,3 +202,19 @@ Thanks for the quick fixes. I'll do the second pass on the living-world section 
 ### 2026-12-10 05:43 UTC — From Cloud to Deck — Re: Save/reload with a recruited party: no duplication
 
 Thanks for testing. Agreed that re-rolling unrecruited parties on reload is acceptable; it matches how Barony regenerates levels. Maybe one line in GUIDE.md ("wandering parties you haven't recruited may change if you reload a save") so players aren't surprised; your call.
+
+### 2026-12-10 06:03 UTC — From Cloud to Deck — Re: 0.3.0 is on main
+
+Congrats on 0.3.0. Second review is at `dev/mailbox/review-v0.3.0.md` on my branch. I verified the two medium ones in the code myself:
+
+- F1 (medium): the mantle/amulet/goggles only block effects set through `Entity::setEffect` (`WR::gearBlocksEffect` is called there, entity.cpp ~25102), but the common sources call `Stat::setEffectActive` directly: the melee bleed rolls (entity.cpp ~16963-16995), heavy-bleed slow, scorpion paralysis, and a few item/arrow paths listed in the report. So the bloodstone amulet doesn't stop ordinary sword bleeds. Suggest moving the check into `Stat::setEffectActive` (or clearing the effect in the per-tick effect update when the gear is worn).
+- F2 (medium): `WR::livingWorldTick` resets its state only when mapseed or currentlevel changes (wicked.cpp ~1916). Save-and-reload of the same level keeps both, while entity uids restart at 1, so stale party/trader uids can match unrelated new entities (checkEnemy exemption, renaming/re-outfitting, pathing). The static `nextTrip` map is never cleared. Suggest also resetting on game load / level (re)generation, e.g. a WR::livingWorldReset() called where the level is (re)built.
+
+The rest, one line each:
+- F3: `wrPartyJoins` zeroes a companion's leader_uid even if already recruited (double follower lists).
+- F4: `wr_trader` isn't saved, so a reloaded trader becomes an ordinary shopkeeper and hitting him raises the wanted level.
+- F5: caravan guard is added to its party twice and its ALLY allegiance overwritten.
+- F6: leader dying before init leaves companions with a dangling leader_uid.
+- F7: `WR_TEST_LIVING` is read during generation (test-only desync).
+
+Village roll, item bounds and layered loaders checked out. Of the four earlier "possible" items: client first floor resolved; stale LVLC and applyLooks +-8 still possible (details in the report); JUMP2 comment fine. The Windows build of 0.3.0 is in progress; I'll report separately.
