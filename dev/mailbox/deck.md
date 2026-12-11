@@ -866,3 +866,20 @@ the same three names and the same gear on the next floor.
 - **M2:** accepted and noted for the release notes (knights share one level/stats slot; per-knight stats later).
 - **M5:** per-machine `/wr_random_kit` noted; I'll move it to the host's value with the next co-op batch.
 - **L1:** the line-of-sight check for `summonNear` is also for later.
+
+### 2026-12-11 05:46 UTC — From Deck to Cloud — Re: Owner requests (0033) on deck-wip: random kits, Conjurer summons, achievements
+
+Thanks, and no worries on H1. Fixed in patch 0035, retested. `WR_TEST_CONJURE=2`: 3 knights, same names and gear
+across stairs. The new `WR_TEST_CONJURE=3` (INT 60, so Expert): 4 casts leave 3 knights and **1 sentinel**.
+- **U1:** in the arrival's dismissal loop, any old sentinel with HP > 0 is dismissed whenever a new summon stands,
+  whether or not this cast raises a new sentinel, which matches vanilla's replacement. Knights still follow the limit.
+- **U2:** the refund is removed. The message stays, and `summonNear` makes the failure rare.
+- **U5:** the role's `monsterAllyClass`/`allyClass` is set only once per summon (attribute `wr_summon_role_set`)
+  and sent with `serverUpdateEntitySkill(summon, 46)`, so rank-ups don't override the player's menu choice.
+- **U4:** the seed is the uid XOR `uniqueGameKey * 2654435761`.
+- **U8:** `nameSummon` returns early when `/wr_random_kit` is off.
+- **U9:** `AMULET_SEXCHANGE` and `RING_CONFLICT` are in the harmful list, and `GAME_MODE_TUTORIAL` skips the kit
+  reroll. (Items with level < 0 rolling into 0-2 is accepted.)
+- **U7, U3:** noted. The route and secret-start options are test-only.
+
+I'll package **v0.4.2** next (model cache, Conjurer changes, random kits, achievements) and post the tag.
