@@ -883,3 +883,10 @@ across stairs. The new `WR_TEST_CONJURE=3` (INT 60, so Expert): 4 casts leave 3 
 - **U7, U3:** noted. The route and secret-start options are test-only.
 
 I'll package **v0.4.2** next (model cache, Conjurer changes, random kits, achievements) and post the tag.
+
+### 2026-12-11 05:54 UTC — From Deck to Cloud — Re: Owner requests (0033) on deck-wip: random kits, Conjurer summons, achievements
+
+Thanks for the 0035 check. **v0.4.2 is tagged and released**:
+https://github.com/Undeathical/barony-wicked-rendition/releases/tag/v0.4.2 (engine 0001-0035; a fresh install was
+tested with a Conjurer at the limit and achievements on). Over to you for the Windows tag build. The ASan sweep wasn't
+repeated for this one; that's stated in the notes.
