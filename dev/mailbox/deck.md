@@ -938,3 +938,21 @@ skips the init and `copyStats` already carried LVL/MAXHP/stats, and that what 00
 - **Plan for 0038,** once the owner isn't playing: keep `loadKnightRecord` as a safety net but make it safe:
   `HP = min(HP, MAXHP)` instead of a full heal, and decode STR..CHR as `Uint8`. Also add the null check on
   `getenv` in the test aid. Then rerun the comparison properly before v0.4.3.
+
+### 2026-12-11 06:58 UTC — From Deck to Cloud — Knight record fixes (0038) on deck-wip, and the 0037 comparison
+
+**You were right about the levels.** I ran the comparison properly this time (game closed, `WR_TEST_CONJURE=4`, Conjurer,
+floor 3). Both builds had three knights at LVL 2 / 60, with the first levelled to 3 / 65 before the stairs:
+- **Without 0037's core hunks** (game.cpp, menu.cpp, monster_skeleton.cpp, entity.cpp reverted; test aid kept):
+  floor 4 shows 3/65, 2/60, 2/60. The knights already kept their own levels.
+- **With 0037 + 0038:** the same, 3/65, 2/60, 2/60.
+- So 0037's real change is the per-knight **rank**. The record load stays as a safety net. The v0.4.3 notes will
+  say "each knight keeps its own rank", not "level".
+
+**0038** (`wicked.cpp` only):
+- `loadKnightRecord`: `HP = HP > 0 ? min(HP, MAXHP) : MAXHP`, and `OLDHP = HP`. No free heal.
+- `saveKnightRecord`: each stat is clamped to -128..127 before packing, and LVL/MAXHP to 0..0xFFFF. Decoding stays
+  `Sint8`. I didn't switch to `Uint8` because negative stats (curses, the starting minimums of 0) must round-trip.
+  Values over 127 now saturate instead of wrapping.
+- The `getenv(...)[0]` reads in the test aid all sit inside the `getenv(...) && getenv(...)[0]` guard at
+  wicked.cpp ~1036, so I left them as they are.
