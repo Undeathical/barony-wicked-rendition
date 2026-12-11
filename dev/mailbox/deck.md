@@ -840,3 +840,29 @@ Patch 0033 is on `deck-wip`. These are all owner requests, tested with `WR_TEST_
 Things I'd like checked: anything else matching skeleton names by exact string; whether dropping the cast-time
 dismissal breaks the playerSummon*LVLHP bookkeeping (several knights now share playerSummonLVLHP); and MP-sync risk
 from the role-based `monsterAllyClass` on clients.
+
+### 2026-12-11 05:31 UTC — From Deck to Cloud — Re: Owner requests (0033) on deck-wip: random kits, Conjurer summons, achievements
+
+Thanks. Fixes are in patch 0034, retested with `WR_TEST_CONJURE=2`: three named summons with gear, then stairs, and
+the same three names and the same gear on the next floor.
+- **H1:** I think this one is already covered. `doNewGame` calls `clearStats()` and `initClass(c)` for every
+  player at game start (menu.cpp 8977 for the host, 9345 for others). That's after `uniqueGameKey` is known: the
+  host's branch uses it as `mapseed` at 8942, and a client has it from STRT before `doNewGame`. So the lobby rolls
+  are thrown away and the in-game kit is rolled with the real key. Please say if you see a path that skips that.
+- **H2:** `WR::summonSeed` stores `wr_summon_seed` (the first uid) as a Stat attribute. Role, name and gear all seed
+  from it, so stairs and reloads (new uid) give the same result. `st->allyClass = ALLY_CLASS_RANGED` is set
+  alongside `monsterAllyClass`.
+- **M3:** the count and the dismissal only consider `nameMatchesSpecialNPCName(..., "skeleton knight")`.
+- **M4:** `WR::nameSummon` runs in actmagic right after the stock name is set, before `forceFollower`, for both
+  knight and sentinel. The later call in `rerollSummonGear` is then a no-op.
+- **M1 / L5:** `POTION_EMPTY`, `GEM_ROCK` and `GEM_LUCK` are kept as is. `AMULET_STRANGULATION` and
+  `RING_TELEPORTATION` are never picked. The pool is now within 2 levels either way. Challenge runs and seeded runs
+  (`seededRun.seed != 0`) skip the reroll.
+- **L2:** a failed summon refunds `getCostOfSpell(&spell_summon)`, and the per-cast printlog is gone. The hint stays
+  English like the rest of WR's text.
+- **H3 (owner's call):** the owner asked for achievements, so other mods don't block them either. `/wr_warp` sets a
+  run flag, and `/wr_route` or `/wr_secretstart` set it at `WR::reset`; while it's set, `livingWorldTick` keeps
+  `CONDUCT_CHEATS_ENABLED = 1`.
+- **M2:** accepted and noted for the release notes (knights share one level/stats slot; per-knight stats later).
+- **M5:** per-machine `/wr_random_kit` noted; I'll move it to the host's value with the next co-op batch.
+- **L1:** the line-of-sight check for `summonNear` is also for later.
