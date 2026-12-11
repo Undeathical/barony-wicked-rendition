@@ -1,0 +1,45 @@
+From b4c2398b254085d4e83984699dfdfea2f737a687 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 00:58:20 -0600
+Subject: [PATCH] Knight record: no free heal on restore (HP kept, capped at
+ MAXHP); stats clamped to -128..127 when packed so high values can't wrap
+ (Cloud's review of 0037)
+
+---
+ src/wicked.cpp | 13 ++++++++-----
+ 1 file changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index c602722b..21e25a37 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -5153,9 +5153,11 @@ void WR::nameSummon(Entity* summon, Stat* st)
+ void WR::saveKnightRecord(Entity* knight, Stat* st)
+ {
+ 	if ( !knight || !st || multiplayer == CLIENT ) { return; }
+-	const Uint32 lvlhp = ((Uint32)st->LVL << 16) | ((Uint32)st->MAXHP & 0xFFFF);
+-	const Uint32 sdci = ((Uint32)(Uint8)st->STR << 24) | ((Uint32)(Uint8)st->DEX << 16) | ((Uint32)(Uint8)st->CON << 8) | (Uint32)(Uint8)st->INT;
+-	const Uint32 pc = ((Uint32)(Uint8)st->PER << 24) | ((Uint32)(Uint8)st->CHR << 16) | (((Uint32)knight->monsterAllySummonRank & 0xFF) << 8);
++	// each stat is kept in one signed byte: clamp to -128..127 so a very high (or cursed) stat can't wrap around
++	auto b = [](Sint32 v) { return (Uint32)(Uint8)(Sint8)std::max(-128, std::min(127, (int)v)); };
++	const Uint32 lvlhp = ((Uint32)std::max(0, std::min(0xFFFF, (int)st->LVL)) << 16) | (Uint32)std::max(0, std::min(0xFFFF, (int)st->MAXHP));
++	const Uint32 sdci = (b(st->STR) << 24) | (b(st->DEX) << 16) | (b(st->CON) << 8) | b(st->INT);
++	const Uint32 pc = (b(st->PER) << 24) | (b(st->CHR) << 16) | (((Uint32)knight->monsterAllySummonRank & 0xFF) << 8);
+ 	st->setAttribute("wr_knight_lvlhp", std::to_string(lvlhp));
+ 	st->setAttribute("wr_knight_sdci", std::to_string(sdci));
+ 	st->setAttribute("wr_knight_pc", std::to_string(pc));
+@@ -5170,8 +5172,9 @@ bool WR::loadKnightRecord(Entity* knight, Stat* st)
+ 	if ( (lvlhp & 0xFFFF) == 0 ) { return false; }
+ 	st->LVL = (Sint32)(lvlhp >> 16);
+ 	st->MAXHP = (Sint32)(lvlhp & 0xFFFF);
+-	st->HP = st->MAXHP;
+-	st->OLDHP = st->MAXHP;
++	// no free heal: keep the knight's current HP, only capped by its maximum (a knight with no HP yet starts full)
++	st->HP = st->HP > 0 ? std::min(st->HP, st->MAXHP) : st->MAXHP;
++	st->OLDHP = st->HP;
+ 	st->STR = (Sint8)((sdci >> 24) & 0xFF);
+ 	st->DEX = (Sint8)((sdci >> 16) & 0xFF);
+ 	st->CON = (Sint8)((sdci >> 8) & 0xFF);
+-- 
+2.55.0
+
