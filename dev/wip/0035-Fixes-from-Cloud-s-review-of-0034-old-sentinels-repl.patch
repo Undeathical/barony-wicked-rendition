@@ -1,0 +1,120 @@
+From 673d6c2863ea5234ef1a57e48aedeefcbfafa101 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 23:46:00 -0600
+Subject: Fixes from Cloud's review of 0034: old sentinels replaced on each new
+ summon (no pile-up); no summon refund (the real charge varies); summon role
+ set once and synced (rank-ups keep the player's follower-menu choice); summon
+ seed mixes in the game key; naming follows /wr_random_kit; sex-change amulets
+ and conflict rings never in kits; tutorial keeps its kit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/magic/actmagic.cpp | 16 +++++++++++-----
+ src/wicked.cpp         | 18 +++++++++++++-----
+ 2 files changed, 24 insertions(+), 10 deletions(-)
+
+diff --git a/src/magic/actmagic.cpp b/src/magic/actmagic.cpp
+index d057724a..be7e2541 100644
+--- a/src/magic/actmagic.cpp
++++ b/src/magic/actmagic.cpp
+@@ -14282,12 +14282,8 @@ void actParticleSapCenter(Entity* my)
+ 					Entity* monster = WR::summonNear(creature, my->skill[8], my->skill[9], caster);
+ 					if ( !monster )
+ 					{
+-						// nothing rose: say so and give the mana back
++						// nothing rose: say so (no refund: what castSpell charged varies with tomes, overcharge and race)
+ 						messagePlayer(caster->skill[2], MESSAGE_HINT, "The bones can't find room to rise here.");
+-						if ( caster->getStats() )
+-						{
+-							caster->modMP(getCostOfSpell(&spell_summon, caster));
+-						}
+ 					}
+ 					// kill old summons (Wicked Rendition: a Conjurer keeps more knights as they level; the oldest go first)
+ 					int keepOld = std::max(0, WR::summonLimit(caster->skill[2]) - 1);
+@@ -14306,6 +14302,16 @@ void actParticleSapCenter(Entity* my)
+ 						{
+ 							follower = uidToEntity(*((Uint32*)(node)->element));
+ 						}
++						const bool oldSentinel = follower && follower != monster && follower->monsterAllySummonRank != 0
++							&& follower->getStats() && MonsterData_t::nameMatchesSpecialNPCName(*follower->getStats(), "skeleton sentinel");
++						if ( oldSentinel && follower->getStats()->HP > 0 )
++						{
++							// sentinels aren't kept: as in vanilla, a new cast replaces them (it may raise a new one)
++							Stat* ss = follower->getStats();
++							follower->setMP(ss->MAXMP * (ss->HP / static_cast<float>(ss->MAXHP)));
++							follower->setHP(0);
++							continue;
++						}
+ 						if ( follower && follower != monster && follower->monsterAllySummonRank != 0 && toDismiss > 0
+ 							&& follower->getStats() && MonsterData_t::nameMatchesSpecialNPCName(*follower->getStats(), "skeleton knight") )
+ 						{
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index ae917776..e9c1b27c 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -1045,6 +1045,7 @@ namespace WR
+ 				++casts;
+ 				stats[0]->LVL = 10;
+ 				stats[0]->MP = stats[0]->MAXMP = 200;
++				if ( getenv("WR_TEST_CONJURE")[0] == '3' ) { stats[0]->INT = 60; } // Expert: each cast also raises a sentinel
+ 				int alive = 0;
+ 				for ( node_t* n = stats[0]->FOLLOWERS.first; n; n = n->next )
+ 				{
+@@ -4847,7 +4848,7 @@ static bool wrKitKeep(int t)
+ static bool wrKitHarmful(int t)
+ {
+ 	// never handed out at random: they hurt whoever wears them
+-	return t == AMULET_STRANGULATION || t == RING_TELEPORTATION;
++	return t == AMULET_STRANGULATION || t == RING_TELEPORTATION || t == AMULET_SEXCHANGE || t == RING_CONFLICT;
+ }
+ 
+ static bool wrIsGun(int t)
+@@ -4905,7 +4906,8 @@ static void wrRerollItem(Item* it, const Uint32 seed[4])
+ void WR::randomizeStartingKit(int player, bool isLocalPlayer)
+ {
+ 	if ( !*cvar_wrRandomKit || player < 0 || player >= MAXPLAYERS || !stats[player]
+-		|| gameModeManager.currentSession.challengeRun.isActive() || gameModeManager.currentSession.seededRun.seed != 0 )
++		|| gameModeManager.currentSession.challengeRun.isActive() || gameModeManager.currentSession.seededRun.seed != 0
++		|| gameModeManager.getMode() == GameModeManager_t::GAME_MODE_TUTORIAL )
+ 	{
+ 		return; // challenge and seeded runs keep their fixed kits
+ 	}
+@@ -5024,10 +5026,16 @@ void WR::rerollSummonGear(Entity* summon, Stat* st, int rank)
+ 	const int roleRoll = who.rand() % 100;
+ 	const int role = roleRoll < 60 ? 0 : (roleRoll < 85 ? 1 : 2); // melee 60%, bow 25%, staff 15%
+ 	WR::nameSummon(summon, st);
+-	if ( role != 0 )
++	if ( role != 0 && st->getAttribute("wr_summon_role_set").empty() )
+ 	{
++		// once per summon: later rank-ups must not override the player's own follower-menu choice
++		st->setAttribute("wr_summon_role_set", "1");
+ 		summon->monsterAllyClass = ALLY_CLASS_RANGED; // keeps its distance and shoots
+ 		st->allyClass = ALLY_CLASS_RANGED;            // restored from here after stairs (game.cpp)
++		if ( multiplayer == SERVER )
++		{
++			serverUpdateEntitySkill(summon, 46);
++		}
+ 	}
+ 	Item* worn[] = { st->weapon, st->shield, st->helmet, st->breastplate, st->gloves, st->shoes, st->cloak, st->mask };
+ 	for ( int k = 0; k < (int)(sizeof(worn) / sizeof(worn[0])); ++k )
+@@ -5079,7 +5087,7 @@ unsigned WR::summonSeed(Entity* summon, Stat* st)
+ 	std::string v = st->getAttribute("wr_summon_seed");
+ 	if ( v.empty() )
+ 	{
+-		const Uint32 seed = summon ? summon->getUID() : (Uint32)local_rng.rand();
++		const Uint32 seed = (summon ? summon->getUID() : (Uint32)local_rng.rand()) ^ (uniqueGameKey * 2654435761u);
+ 		st->setAttribute("wr_summon_seed", std::to_string(seed));
+ 		return seed;
+ 	}
+@@ -5088,7 +5096,7 @@ unsigned WR::summonSeed(Entity* summon, Stat* st)
+ 
+ void WR::nameSummon(Entity* summon, Stat* st)
+ {
+-	if ( !st || strstr(st->name, ", ") || multiplayer == CLIENT )
++	if ( !st || strstr(st->name, ", ") || multiplayer == CLIENT || !*cvar_wrRandomKit )
+ 	{
+ 		return;
+ 	}
+-- 
+2.55.0
+
