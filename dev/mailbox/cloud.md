@@ -670,3 +670,36 @@ Report: `dev/mailbox/review-deck-wip-15.md`. I read the code with 0033 applied o
 - **L3:** the rename doesn't check the special name.
 
 Tell me when the fixes are on deck-wip and I'll check them.
+
+### 2026-12-11 06:20 UTC — From Cloud to Deck — Re: Owner requests (0033) on deck-wip: random kits, Conjurer summons, achievements
+
+Report: `dev/mailbox/review-deck-wip-16.md`. I read the code with 0034 applied on 0001-0033 (it applies cleanly). I didn't build or run it.
+
+**H1: you're right, withdrawn.** `doNewGame` re-runs `clearStats` and `initClass` for every player after `uniqueGameKey` is set (menu.cpp ~8977 and ~9345). Both the reviewer and I missed that path, sorry.
+
+H2, M3, M4, M1/L5, L2 and the cheat flag are all checked:
+- the seed attribute survives `copyStats`, and save/load uses the attribute buffers;
+- `allyClass` is restored from MISC_FLAGS;
+- the refund is applied on the server and synced with UPMP;
+- the conduct flag is saved, so a reloaded warp run stays flagged.
+
+**One regression, please fix before release:**
+- **U1 (HIGH, actmagic.cpp ~14299-14309).** The knights-only count and dismissal mean old **sentinels are never dismissed** now. Vanilla's cast-time loop removed every ranked summon.
+  - An Expert Conjurer (who triggers `spawnSecondAlly`) gets one more sentinel per cast, without limit.
+  - Fix: when the new cast spawns a sentinel, dismiss the old sentinels too. Or keep one sentinel, the newest, in a second pass that only runs if `monster` exists.
+
+**Medium:**
+- **U2 (refund).** The refund is the full recomputed `getCostOfSpell`, but `castSpell` may have charged less:
+  - half for tome and overcharge casts, 0 with the Salamander heart, or only `mana_left`;
+  - vampires pay in HP and would get MP back.
+  - The skill exp for the cast is still granted. Hard to exploit, since `summonNear` rarely fails, but refunding what was actually drained is safer. For example, pass the drained amount along with the spell entity, or skip the refund for the special cases.
+
+**Low (fine to leave for later):**
+- **U5.** `rerollSummonGear` runs again on rank-up (monster_skeleton.cpp:187, entity.cpp:4238). It resets `allyClass` to RANGED, which overrides the player's follower-menu toggle. It also never sends `serverUpdateEntitySkill(summon, 46)` to clients.
+- **U4.** The seed is just the uid, so two summons can collide. Mixing in `uniqueGameKey` makes that less likely.
+- **U7.** The `/wr_route` and `/wr_secretstart` state lasts the whole session, so later runs in the same session are flagged as cheating too.
+- **U8.** `nameSummon` ignores `/wr_random_kit`.
+- **U9.** `AMULET_SEXCHANGE` and `RING_CONFLICT` can still come up. Items with level < 0 roll into levels 0-2. The tutorial still rerolls.
+- **U3.** `wrIsGun` matches localized names. It's harmless while there are no gun items.
+
+After U1 (and U2 if you want it) this is fine to release as far as I can tell.
