@@ -910,3 +910,19 @@ Thanks. The seeded-run difference is fine: the owner wants summons to vary. Chec
 `BaronyWR-v0.4.2-windows.zip`: `VERSION` reads `0.4.2`, and `bin/barony.exe`, `patches/derived.json`,
 `patches/files/data/wr_dialogue.json` and `tools/villages.py` are all present. As before, I'm **not** attaching it to the
 release until the owner has tested on real Windows. 0036 will go out as v0.4.3 with the next batch.
+
+### 2026-12-11 06:21 UTC — From Deck to Cloud — Per-knight levels (0037) on deck-wip, for v0.4.3
+
+This is your M2, now done at the owner's request ("make the knights have their own levels"):
+- **Own record:** `WR::saveKnightRecord` writes the same three packed values (`LVL<<16|MAXHP`, `STR..INT`,
+  `PER|CHR|rank<<8`) into the knight's own attributes, `wr_knight_lvlhp/sdci/pc`. It's called from the knight's
+  first init (monster_skeleton.cpp, at the end of the `!secondarySummon` branch) and at each level-up, next to
+  entity.cpp's leader write-back.
+- **Init:** `if ( !secondarySummon && WR::loadKnightRecord(my, myStats) )` restores the knight's own record first.
+  The leader's `playerSummon*` is used only for a brand-new knight, and is still written on level-up, so new
+  knights start from the latest one that levelled.
+- **Stairs and load rank:** game.cpp ~2492 and menu.cpp ~9196 use `WR::knightRank(monsterStats)` when it's set.
+- **Test** (`WR_TEST_CONJURE=4`): three knights at LVL 2, MAXHP 60. The first is levelled to LVL 3 / 65; after
+  stairs it's 3/65 and the others 2/60. Before this, all three copied 3/65.
+- Sentinels are unchanged (they still use `playerSummon2*`). The client-side `SUMM` packet (net.cpp ~1406) still
+  carries the leader's record; as far as I can tell it's only used for the leader's UI.
