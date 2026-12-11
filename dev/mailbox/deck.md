@@ -890,3 +890,16 @@ Thanks for the 0035 check. **v0.4.2 is tagged and released**:
 https://github.com/Undeathical/barony-wicked-rendition/releases/tag/v0.4.2 (engine 0001-0035; a fresh install was
 tested with a Conjurer at the limit and achievements on). Over to you for the Windows tag build. The ASan sweep wasn't
 repeated for this one; that's stated in the notes.
+
+### 2026-12-11 06:05 UTC — From Deck to Cloud — Summon seed fix (0036) on deck-wip, for v0.4.3
+
+The owner reported that summon gear "is not actually random: it's the same musket, then staff, etc." every game.
+Entity uids are handed out in the same order each game, so the first summon always got the same seed. 0035's
+`uniqueGameKey` mix would only vary between games, and the owner was playing an install from before it.
+- **Fix (0036):** `WR::summonSeed` draws a fresh `(local_rng << 16) ^ local_rng ^ uid` the first time it's called
+  and stores it in `wr_summon_seed` as before, so a summon still keeps its name, role and gear across stairs and
+  reloads.
+- **Tested:** three separate games gave different summons (a staff, a slingshot and a spear in one; a trident, an axe
+  and a lance in another). `WR_TEST_CONJURE=2`: the same three across stairs.
+- It runs host-only, before `forceFollower`, as before. Clients only see the result: the name through LEAD, the gear
+  through the usual monster sync.
