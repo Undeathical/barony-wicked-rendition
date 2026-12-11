@@ -1,0 +1,776 @@
+From 5b46f162232815fea489434f6e3303cb35ec476d Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 23:02:34 -0600
+Subject: Random starting kits (same kind, similar tier; /wr_random_kit),
+ Conjurer summons: a failed summon no longer costs your skeletons, nearby-tile
+ fallback, more knights with level (1 + LVL/5, max 4, oldest dismissed), named
+ summons with a melee/bow-or-gun/staff role and tier-weighted random gear with
+ random quality and blessing (party bar shows the name); achievements and
+ compendium no longer switched off by WR. WR_TEST_CONJURE
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/charclass.cpp        |   3 +
+ src/game.cpp             |   4 +-
+ src/magic/actmagic.cpp   |  30 ++++-
+ src/magic/castSpell.cpp  |  20 +--
+ src/maps.cpp             |  14 +-
+ src/menu.cpp             |  12 +-
+ src/mod_tools.cpp        |  10 +-
+ src/monster_shared.cpp   |  10 +-
+ src/monster_skeleton.cpp |   2 +
+ src/net.cpp              |   4 +-
+ src/scores.cpp           |   4 +-
+ src/ui/GameUI.cpp        |   8 +-
+ src/wicked.cpp           | 284 +++++++++++++++++++++++++++++++++++++++
+ src/wicked.hpp           |   4 +
+ 14 files changed, 358 insertions(+), 51 deletions(-)
+
+diff --git a/src/charclass.cpp b/src/charclass.cpp
+index ed0055b0..4a3ffc3c 100644
+--- a/src/charclass.cpp
++++ b/src/charclass.cpp
+@@ -15,6 +15,7 @@
+ #include "interface/interface.hpp"
+ #include "magic/magic.hpp"
+ #include "items.hpp"
++#include "wicked.hpp"
+ #include "book.hpp"
+ #include "net.hpp"
+ #include "charclass.hpp"
+@@ -5094,6 +5095,8 @@ void initClass(const int player)
+ 		}
+ 	}
+ 
++	WR::randomizeStartingKit(player, isLocalPlayer); // Wicked Rendition: random items of the same kind (/wr_random_kit)
++
+ 	players[player]->mechanics.ducksInARow.clear();
+ 	if ( client_classes[player] == CLASS_HERMIT )
+ 	{
+diff --git a/src/game.cpp b/src/game.cpp
+index ceb50f77..08290187 100644
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -2216,7 +2216,7 @@ void gameLogic(void)
+ 						if ( gameplayCustomManager.inUse() )
+ 						{
+ 							conductGameChallenges[CONDUCT_MODDED] = 1;
+-							Mods::disableSteamAchievements = true;
++							Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 						}
+ 					    textSourceScript.scriptVariables.clear();
+ 	                    updateLoadingScreen(10);
+@@ -2226,7 +2226,7 @@ void gameLogic(void)
+ 					    if (!verifyMapHash(map.filename, checkMapHash))
+ 					    {
+ 						    conductGameChallenges[CONDUCT_MODDED] = 1;
+-						    Mods::disableSteamAchievements = true;
++						    Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 					    }
+ 	                    updateLoadingScreen(50);
+ 
+diff --git a/src/magic/actmagic.cpp b/src/magic/actmagic.cpp
+index da97346d..2988bbae 100644
+--- a/src/magic/actmagic.cpp
++++ b/src/magic/actmagic.cpp
+@@ -16,6 +16,7 @@
+ #include "../interface/interface.hpp"
+ #include "../engine/audio/sound.hpp"
+ #include "../items.hpp"
++#include "../wicked.hpp"
+ #include "../monster.hpp"
+ #include "../net.hpp"
+ #include "../collision.hpp"
+@@ -14275,27 +14276,43 @@ void actParticleSapCenter(Entity* my)
+ 				Entity* caster = uidToEntity(my->skill[7]);
+ 				if ( caster && caster->behavior == &actPlayer && stats[caster->skill[2]] )
+ 				{
+-					// kill old summons.
+-					for ( node_t* node = stats[caster->skill[2]]->FOLLOWERS.first; node != nullptr; node = node->next )
++					Monster creature = SKELETON;
++					// Wicked Rendition: summon first, falling back to the caster's side if the spot is blocked, and only
++					// then dismiss the old skeletons, so a failed summon never costs you the ones you had.
++					Entity* monster = WR::summonNear(creature, my->skill[8], my->skill[9], caster);
++					if ( !monster )
++					{
++						messagePlayer(caster->skill[2], MESSAGE_HINT, "The bones can't find room to rise here.");
++					}
++					// kill old summons (Wicked Rendition: a Conjurer keeps more knights as they level; the oldest go first)
++					int keepOld = std::max(0, WR::summonLimit(caster->skill[2]) - 1);
++					int oldKnights = 0;
++					for ( node_t* node = monster ? stats[caster->skill[2]]->FOLLOWERS.first : nullptr; node != nullptr; node = node->next )
++					{
++						Entity* f = (Uint32*)(node)->element ? uidToEntity(*((Uint32*)(node)->element)) : nullptr;
++						if ( f && f != monster && f->monsterAllySummonRank != 0 && f->getStats() && f->getStats()->HP > 0 ) { ++oldKnights; }
++					}
++					int toDismiss = std::max(0, oldKnights - keepOld);
++					printlog("[WR] summon: spawned %s, %d old summons, keep %d, dismiss %d", monster ? "yes" : "no", oldKnights, keepOld, toDismiss);
++					for ( node_t* node = monster ? stats[caster->skill[2]]->FOLLOWERS.first : nullptr; node != nullptr; node = node->next )
+ 					{
+ 						Entity* follower = nullptr;
+ 						if ( (Uint32*)(node)->element )
+ 						{
+ 							follower = uidToEntity(*((Uint32*)(node)->element));
+ 						}
+-						if ( follower && follower->monsterAllySummonRank != 0 )
++						if ( follower && follower != monster && follower->monsterAllySummonRank != 0 && toDismiss > 0 )
+ 						{
+ 							Stat* followerStats = follower->getStats();
+ 							if ( followerStats && followerStats->HP > 0 )
+ 							{
++								--toDismiss;
+ 								follower->setMP(followerStats->MAXMP * (followerStats->HP / static_cast<float>(followerStats->MAXHP)));
+ 								follower->setHP(0);
+ 							}
+ 						}
+ 					}
+ 
+-					Monster creature = SKELETON;
+-					Entity* monster = summonMonster(creature, my->skill[8], my->skill[9]);
+ 					if ( monster )
+ 					{
+ 						Stat* monsterStats = monster->getStats();
+@@ -14349,7 +14366,8 @@ void actParticleSapCenter(Entity* my)
+ 
+ 							if ( spawnSecondAlly )
+ 							{
+-								Entity* monster = summonMonster(creature, my->skill[8], my->skill[9]);
++								const real_t firstX = monster->x, firstY = monster->y;
++								Entity* monster = WR::summonNear(creature, firstX, firstY, caster); // WR: beside the first one
+ 								if ( monster )
+ 								{
+ 									if ( multiplayer != CLIENT )
+diff --git a/src/magic/castSpell.cpp b/src/magic/castSpell.cpp
+index 5cec3b03..31bc425a 100644
+--- a/src/magic/castSpell.cpp
++++ b/src/magic/castSpell.cpp
+@@ -7367,24 +7367,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
+ 			playSoundEntity(caster, 252, 128);
+ 			if ( caster->behavior == &actPlayer && stats[caster->skill[2]] )
+ 			{
+-				// kill old summons.
+-				for ( node = stats[caster->skill[2]]->FOLLOWERS.first; node != nullptr; node = node->next )
+-				{
+-					Entity* follower = nullptr;
+-					if ( (Uint32*)(node)->element )
+-					{
+-						follower = uidToEntity(*((Uint32*)(node)->element));
+-					}
+-					if ( follower && follower->monsterAllySummonRank != 0 )
+-					{
+-						Stat* followerStats = follower->getStats();
+-						if ( followerStats )
+-						{
+-							follower->setMP(followerStats->MAXMP * (followerStats->HP / static_cast<float>(followerStats->MAXHP)));
+-							follower->setHP(0);
+-						}
+-					}
+-				}
++				// Wicked Rendition: old summons are no longer dismissed here, at the cast. The summon's arrival
++				// (actmagic.cpp) dismisses only as many as the caster's limit needs, and only once the new one stands.
+ 
+ 				real_t startx = caster->x;
+ 				real_t starty = caster->y;
+diff --git a/src/maps.cpp b/src/maps.cpp
+index 5314471c..0e061f05 100644
+--- a/src/maps.cpp
++++ b/src/maps.cpp
+@@ -1090,7 +1090,7 @@ bool loadSubRoomData(std::string fullMapPath, list_t* mapList)
+ 	if ( !verifyMapHash(fullMapPath.c_str(), checkMapHash) )
+ 	{
+ 		conductGameChallenges[CONDUCT_MODDED] = 1;
+-		Mods::disableSteamAchievements = true;
++		Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 
+ 	// level is successfully loaded, add it to the pool
+@@ -1274,7 +1274,7 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int>
+ 		printlog(generationLog, levelset, seed);
+ 
+ 		conductGameChallenges[CONDUCT_MODDED] = 1;
+-		Mods::disableSteamAchievements = true;
++		Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 
+ 	int checkMapHash = -1;
+@@ -1290,7 +1290,7 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int>
+ 		if ( !verifyMapHash(fullMapPath.c_str(), checkMapHash) )
+ 		{
+ 			conductGameChallenges[CONDUCT_MODDED] = 1;
+-			Mods::disableSteamAchievements = true;
++			Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 		}
+ 	}
+ 
+@@ -1540,7 +1540,7 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int>
+ 			if (!verifyMapHash(fullMapPath.c_str(), checkMapHash))
+ 			{
+ 				conductGameChallenges[CONDUCT_MODDED] = 1;
+-				Mods::disableSteamAchievements = true;
++				Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 			}
+ 		}
+ 		else
+@@ -2006,7 +2006,7 @@ int generateDungeon(char* levelset, Uint32 seed, std::tuple<int, int, int, int>
+ 				if (!verifyMapHash(fullMapPath.c_str(), checkMapHash))
+ 				{
+ 					conductGameChallenges[CONDUCT_MODDED] = 1;
+-					Mods::disableSteamAchievements = true;
++					Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 				}
+ 
+ 				levelnum = 0;
+@@ -7112,12 +7112,12 @@ void assignActions(map_t* map)
+ 	{
+ 		customMonsterCurveExists = true;
+ 		conductGameChallenges[CONDUCT_MODDED] = 1;
+-		Mods::disableSteamAchievements = true;
++		Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 	if ( gameplayCustomManager.inUse() )
+ 	{
+ 		conductGameChallenges[CONDUCT_MODDED] = 1;
+-		Mods::disableSteamAchievements = true;
++		Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 
+ 	int lastGeneratedItemType = -1;
+diff --git a/src/menu.cpp b/src/menu.cpp
+index 68252521..bc549642 100644
+--- a/src/menu.cpp
++++ b/src/menu.cpp
+@@ -8738,7 +8738,7 @@ void doNewGame(bool makeHighscore) {
+ 	if ( gameplayCustomManager.inUse() )
+ 	{
+ 		conductGameChallenges[CONDUCT_MODDED] = 1;
+-		Mods::disableSteamAchievements = true;
++		Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 	textSourceScript.scriptVariables.clear();
+ 
+@@ -9033,7 +9033,7 @@ void doNewGame(bool makeHighscore) {
+ 				if (!verifyMapHash(map.filename, checkMapHash))
+ 				{
+ 					conductGameChallenges[CONDUCT_MODDED] = 1;
+-					Mods::disableSteamAchievements = true;
++					Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 				}
+ 
+ 				if ( quickStartPortal && !strcmp(map.name, "Start Map") && currentlevel == 0 )
+@@ -9057,7 +9057,7 @@ void doNewGame(bool makeHighscore) {
+ 				if (!verifyMapHash(fullMapName.c_str(), checkMapHash))
+ 				{
+ 					conductGameChallenges[CONDUCT_MODDED] = 1;
+-					Mods::disableSteamAchievements = true;
++					Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 				}
+ 			}
+ 			else
+@@ -9436,7 +9436,7 @@ void doNewGame(bool makeHighscore) {
+ 				if (!verifyMapHash(map.filename, checkMapHash))
+ 				{
+ 					conductGameChallenges[CONDUCT_MODDED] = 1;
+-					Mods::disableSteamAchievements = true;
++					Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 				}
+ 
+ 				if ( quickStartPortal && !strcmp(map.name, "Start Map") && currentlevel == 0 )
+@@ -9460,7 +9460,7 @@ void doNewGame(bool makeHighscore) {
+ 				if (!verifyMapHash(fullMapName.c_str(), checkMapHash))
+ 				{
+ 					conductGameChallenges[CONDUCT_MODDED] = 1;
+-					Mods::disableSteamAchievements = true;
++					Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 				}
+ 			}
+ 			else
+@@ -12940,7 +12940,7 @@ void buttonGamemodsStartModdedGame(button_t* my)
+ //
+ //	if ( physfsIsMapLevelListModded() )
+ //	{
+-//		Mods::disableSteamAchievements = true;
++//		Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ //	}
+ //	else
+ //	{
+diff --git a/src/mod_tools.cpp b/src/mod_tools.cpp
+index 39087283..a50b7e4d 100644
+--- a/src/mod_tools.cpp
++++ b/src/mod_tools.cpp
+@@ -11437,24 +11437,24 @@ void Mods::verifyAchievements(const char* fullpath, bool ignoreBaseFolder)
+ {
+ 	if ( physfsIsMapLevelListModded() )
+ 	{
+-		disableSteamAchievements = true;
++		disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 
+ 	if ( PHYSFS_getRealDir("/data/gameplaymodifiers.json") )
+ 	{
+-		disableSteamAchievements = true;
++		disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 	else if ( PHYSFS_getRealDir("/data/monstercurve.json") )
+ 	{
+-		disableSteamAchievements = true;
++		disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 	else if ( !verifyMapFiles(fullpath, ignoreBaseFolder) )
+ 	{
+-		disableSteamAchievements = true;
++		disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 	if ( ItemTooltips_t::itemsJsonHashRead != ItemTooltips_t::kItemsJsonHash )
+ 	{
+-		disableSteamAchievements = true;
++		disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ }
+ 
+diff --git a/src/monster_shared.cpp b/src/monster_shared.cpp
+index dea6e4b3..d8563046 100644
+--- a/src/monster_shared.cpp
++++ b/src/monster_shared.cpp
+@@ -566,7 +566,15 @@ bool MonsterData_t::nameMatchesSpecialNPCName(Stat& myStats, std::string npcKey)
+ 	auto& specialNPCs = monsterDataEntries[myStats.type].specialNPCs;
+ 	if ( specialNPCs.find(npcKey) != specialNPCs.end() )
+ 	{
+-		return specialNPCs[npcKey].name == myStats.name;
++		const std::string& special = specialNPCs[npcKey].name;
++		const std::string name = myStats.name;
++		if ( special == name )
++		{
++			return true;
++		}
++		// Wicked Rendition: named summons ("Morvaine, skeleton knight") still count as the special NPC
++		return name.size() > special.size() + 2 && name.compare(name.size() - special.size(), special.size(), special) == 0
++			&& name.compare(name.size() - special.size() - 2, 2, ", ") == 0;
+ 	}
+ 	return false;
+ }
+diff --git a/src/monster_skeleton.cpp b/src/monster_skeleton.cpp
+index 377642b6..8e4102d5 100644
+--- a/src/monster_skeleton.cpp
++++ b/src/monster_skeleton.cpp
+@@ -14,6 +14,7 @@
+ #include "stat.hpp"
+ #include "entity.hpp"
+ #include "items.hpp"
++#include "wicked.hpp"
+ #include "monster.hpp"
+ #include "engine/audio/sound.hpp"
+ #include "net.hpp"
+@@ -2121,4 +2122,5 @@ void Entity::skeletonSummonSetEquipment(Stat* myStats, int rank)
+ 			myStats->mask->isDroppable = false;
+ 		}
+ 	}
++	WR::rerollSummonGear(this, myStats, rank); // Wicked Rendition: random gear of the same kind (undroppable)
+ }
+\ No newline at end of file
+diff --git a/src/net.cpp b/src/net.cpp
+index 8e83b5fe..22afce19 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -2436,7 +2436,7 @@ static void changeLevel() {
+ 		if ( gameplayCustomManager.inUse() )
+ 		{
+ 			conductGameChallenges[CONDUCT_MODDED] = 1;
+-			Mods::disableSteamAchievements = true;
++			Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 		}
+         updateLoadingScreen(10);
+ 
+@@ -2445,7 +2445,7 @@ static void changeLevel() {
+ 	    if (!verifyMapHash(map.filename, checkMapHash))
+ 	    {
+ 		    conductGameChallenges[CONDUCT_MODDED] = 1;
+-			Mods::disableSteamAchievements = true;
++			Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	    }
+         updateLoadingScreen(50);
+ 
+diff --git a/src/scores.cpp b/src/scores.cpp
+index e680319c..739b1a43 100644
+--- a/src/scores.cpp
++++ b/src/scores.cpp
+@@ -2820,7 +2820,7 @@ void updatePlayerConductsInMainLoop()
+ 	if ( ItemTooltips_t::itemsJsonHashRead != ItemTooltips_t::kItemsJsonHash )
+ 	{
+ 		conductGameChallenges[CONDUCT_MODDED] = 1;
+-		Mods::disableSteamAchievements = true;
++		Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 	}
+ 	if ( !conductGameChallenges[CONDUCT_MODDED_NO_ACHIEVEMENTS] )
+ 	{
+@@ -2853,7 +2853,7 @@ void updatePlayerConductsInMainLoop()
+ 		if ( Mods::numCurrentModsLoaded >= 0 )
+ 		{
+ 			conductGameChallenges[CONDUCT_MODDED] = 1;
+-			//Mods::disableSteamAchievements = true;
++			//Mods::disableSteamAchievements = false; // Wicked Rendition: achievements and compendium stay on
+ 		}
+ 	}
+ 	if ( conductGameChallenges[CONDUCT_MODDED_NO_ACHIEVEMENTS]
+diff --git a/src/ui/GameUI.cpp b/src/ui/GameUI.cpp
+index 8f40b1f8..2c56a906 100644
+--- a/src/ui/GameUI.cpp
++++ b/src/ui/GameUI.cpp
+@@ -2411,14 +2411,18 @@ void updateAllyBarFrame(const int player, Frame* baseFrame, int activeBars, int
+ 				{
+ 					if ( followerStats->type == SKELETON )
+ 					{
++						// Wicked Rendition: a named summon ("Morvaine, skeleton knight") shows its own name
++						const char* comma = strstr(followerStats->name, ", ");
+ 						if ( MonsterData_t::nameMatchesSpecialNPCName(*followerStats, "skeleton sentinel") )
+ 						{
+-							followerName = MonsterData_t::monsterDataEntries[SKELETON].specialNPCs["skeleton sentinel"].shortname;
++							followerName = comma ? std::string(followerStats->name, comma - followerStats->name)
++								: MonsterData_t::monsterDataEntries[SKELETON].specialNPCs["skeleton sentinel"].shortname;
+ 							followerBar.customPortraitPath = MonsterData_t::monsterDataEntries[SKELETON].specialNPCs["skeleton sentinel"].uniqueIcon;
+ 						}
+ 						else if ( MonsterData_t::nameMatchesSpecialNPCName(*followerStats, "skeleton knight") )
+ 						{
+-							followerName = MonsterData_t::monsterDataEntries[SKELETON].specialNPCs["skeleton knight"].shortname;
++							followerName = comma ? std::string(followerStats->name, comma - followerStats->name)
++								: MonsterData_t::monsterDataEntries[SKELETON].specialNPCs["skeleton knight"].shortname;
+ 							followerBar.customPortraitPath = MonsterData_t::monsterDataEntries[SKELETON].specialNPCs["skeleton knight"].uniqueIcon;
+ 						}
+ 						else
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 42f63858..79acf5f5 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -14,6 +14,7 @@
+ #include "net.hpp"
+ #include "shops.hpp"
+ #include "init.hpp"
++#include "magic/magic.hpp"
+ #include "menu.hpp"
+ #include <sstream>
+ #include <algorithm>
+@@ -27,6 +28,7 @@
+ #define WR_STEAM_LOADER 1
+ #endif
+ 
++bool allowedCompendiumProgress(); // mod_tools.cpp
+ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64], Entity* my, Stat* myStats, bool checkReturnValueOnly);
+ namespace WR
+ {
+@@ -1019,6 +1021,8 @@ namespace WR
+ 					if ( it2 && itemCategory(it2) == SPELL_CAT ) { sp += std::string(it2->getName()) + "; "; }
+ 				}
+ 				printlog("[WR TEST] kit: spells %s", sp.c_str());
++				printlog("[WR TEST] kit: achievements disabled %d, compendium progress allowed %d", (int)Mods::disableSteamAchievements,
++					(int)allowedCompendiumProgress());
+ 				for ( int race : { RACE_HUMAN, RACE_SKELETON, RACE_GOBLIN, RACE_VAMPIRE } )
+ 				{
+ 					printlog("[WR TEST] kit: conjurer as race %d -> %d (accursed %d)", race,
+@@ -1026,6 +1030,48 @@ namespace WR
+ 				}
+ 			}
+ 		}
++		if ( getenv("WR_TEST_CONJURE") && getenv("WR_TEST_CONJURE")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
++		{
++			// test aid: a level 10 Conjurer casts Summon four times; at most 3 knights (1 + 10/5) remain, with random gear
++			static Uint32 at = 0;
++			static int casts = 0;
++			if ( !at || ticks < at ) { at = std::max<Uint32>(1, ticks); casts = 0; }
++			if ( casts < 4 && ticks - at > TICKS_PER_SECOND * (5 + 4 * casts) )
++			{
++				++casts;
++				stats[0]->LVL = 10;
++				stats[0]->MP = stats[0]->MAXMP = 200;
++				int alive = 0;
++				for ( node_t* n = stats[0]->FOLLOWERS.first; n; n = n->next )
++				{
++					Entity* f = uidToEntity(*((Uint32*)n->element));
++					if ( f && f->getStats() && f->getStats()->HP > 0 && f->monsterAllySummonRank ) { ++alive; }
++				}
++				Entity* sp = castSpell(players[0]->entity->getUID(), getSpellFromID(SPELL_SUMMON), false, false);
++				printlog("[WR TEST] conjure: cast %d (limit %d), %d alive before, cast %s, MP %d", casts, WR::summonLimit(0), alive,
++					sp ? "ok" : "failed", stats[0]->MP);
++			}
++			if ( casts == 4 && ticks - at > TICKS_PER_SECOND * 25 )
++			{
++				casts = 5;
++				int knights = 0;
++				for ( node_t* n = stats[0]->FOLLOWERS.first; n; n = n->next )
++				{
++					Entity* f = uidToEntity(*((Uint32*)n->element));
++					Stat* fs = f ? f->getStats() : nullptr;
++					if ( !fs || fs->HP <= 0 || !f->monsterAllySummonRank ) { continue; }
++					++knights;
++					std::string gear;
++					for ( Item* w : { fs->weapon, fs->shield, fs->helmet, fs->breastplate, fs->shoes } )
++					{
++						gear += std::string(w ? w->getName() : "-") + (w ? " (q" + std::to_string((int)w->status) + " b" + std::to_string(w->beatitude) + ")" : std::string()) + " | ";
++					}
++					printlog("[WR TEST] conjure: %s (rank %d, LVL %d, sword %d): %s", fs->name, f->monsterAllySummonRank, fs->LVL,
++						fs->getProficiency(PRO_SWORD), gear.c_str());
++				}
++				printlog("[WR TEST] conjure: %d summoned skeletons alive", knights);
++			}
++		}
+ 		if ( getenv("WR_TEST_BOARD") && getenv("WR_TEST_BOARD")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+ 		{
+ 			// test aid: find the village notice board, read it, read it again (take the job)
+@@ -4764,3 +4810,241 @@ int WR::validClass(int c)
+ {
+ 	return (c >= 0 && c < NUMCLASSES) ? c : 0;
+ }
++
++// ---- random starting kits -------------------------------------------------------------------------------------
++// Each starting weapon, armour piece, amulet, ring, potion, scroll, staff, food, gem and thrown item becomes a random
++// item of the same kind (armour stays in its slot, bows stay ranged), of about the same tier. Spellbooks, tools and
++// ammunition stay, so classes keep what makes them work. Seeded by the game key, the player and the item, so every
++// machine in a co-op game builds the same equipment for everyone.
++static ConsoleVariable<bool> cvar_wrRandomKit("/wr_random_kit", true, "random starting items of the same kind (new characters)");
++
++static bool wrIsGun(int t)
++{
++	std::string n = items[t].getIdentifiedName();
++	std::transform(n.begin(), n.end(), n.begin(), ::tolower);
++	return n.find("flintlock") != std::string::npos || n.find("musket") != std::string::npos
++		|| n.find("pistol") != std::string::npos || n.find("blunderbuss") != std::string::npos
++		|| n.find("arquebus") != std::string::npos || n.find("rifle") != std::string::npos;
++}
++
++static void wrRerollItem(Item* it, const Uint32 seed[4])
++{
++	if ( !it ) { return; }
++	const Category cat = itemCategory(it);
++	if ( cat != WEAPON && cat != ARMOR && cat != AMULET && cat != RING && cat != POTION && cat != SCROLL
++		&& cat != MAGICSTAFF && cat != FOOD && cat != GEM && cat != THROWN )
++	{
++		return;
++	}
++	if ( itemTypeIsQuiver(it->type) || it->type == SACRIFICIAL_DAGGER )
++	{
++		return;
++	}
++	// candidates: the same kind (and armour slot, and ranged or not), randomly generated items only (level >= 0),
++	// no more than a couple of levels above the original and at most about twice its value
++	const int tier = std::max(2, items[it->type].level) + 2;
++	const int valueCap = std::max(60, items[it->type].gold_value * 2);
++	const bool ranged = cat == WEAPON && isRangedWeapon(it->type);
++	const int slot = checkEquipType(it);
++	std::vector<ItemType> pool;
++	for ( int t = 0; t < NUMITEMS; ++t )
++	{
++		if ( t == it->type || items[t].category != cat || items[t].level < 0 || items[t].level > tier || items[t].gold_value > valueCap )
++		{
++			continue;
++		}
++		if ( itemTypeIsQuiver(static_cast<ItemType>(t)) || t == SACRIFICIAL_DAGGER ) { continue; }
++		if ( cat == WEAPON && (isRangedWeapon(static_cast<ItemType>(t)) || wrIsGun(t)) != ranged ) { continue; }
++		if ( cat == ARMOR )
++		{
++			Item probe = *it;
++			probe.type = static_cast<ItemType>(t);
++			if ( checkEquipType(&probe) != slot ) { continue; }
++		}
++		pool.push_back(static_cast<ItemType>(t));
++	}
++	if ( pool.empty() ) { return; }
++	BaronyRNG rng;
++	rng.seedBytes(seed, sizeof(Uint32) * 4);
++	it->type = pool[(Uint32)rng.rand() % pool.size()];
++}
++
++void WR::randomizeStartingKit(int player, bool isLocalPlayer)
++{
++	if ( !*cvar_wrRandomKit || player < 0 || player >= MAXPLAYERS || !stats[player] )
++	{
++		return;
++	}
++	Stat* st = stats[player];
++	auto reroll = [&](Item* it, Uint32 salt) {
++		if ( !it ) { return; }
++		const Uint32 seed[4] = { uniqueGameKey, (Uint32)player, (Uint32)it->type, salt };
++		wrRerollItem(it, seed);
++	};
++	// what everyone sees (worn): the same on every machine
++	Item* worn[] = { st->weapon, st->shield, st->helmet, st->breastplate, st->gloves, st->shoes, st->cloak, st->mask,
++		st->amulet, st->ring };
++	std::set<Item*> done;
++	for ( int k = 0; k < (int)(sizeof(worn) / sizeof(worn[0])); ++k )
++	{
++		if ( worn[k] && done.insert(worn[k]).second ) { reroll(worn[k], 100 + k); }
++	}
++	if ( !isLocalPlayer )
++	{
++		return;
++	}
++	int k = 0;
++	for ( node_t* n = st->inventory.first; n; n = n->next, ++k )
++	{
++		Item* it = (Item*)n->element;
++		if ( it && done.insert(it).second ) { reroll(it, 200 + k); }
++	}
++}
++
++// Summon gear: any randomly-generated item of the same kind can appear, weighted so higher tiers are rarer
++// (weight halves every 3 item levels); quality and blessing are rolled independently.
++static void wrRerollSummonItem(Item* it, BaronyRNG& rng, int role = -1)
++{
++	// role (weapons only): 0 melee, 1 bow, 2 attack staff; -1 keeps the item's own kind
++	if ( role == 1 )
++	{
++		// bows, crossbows and (with the Flintlocks mod) guns, weighted by tier
++		std::vector<std::pair<ItemType, double>> bows;
++		double total = 0;
++		for ( int t = 0; t < NUMITEMS; ++t )
++		{
++			if ( items[t].category != WEAPON || items[t].level < 0 || items[t].gold_value > 1500 ) { continue; }
++			if ( !isRangedWeapon(static_cast<ItemType>(t)) && !wrIsGun(t) ) { continue; }
++			if ( itemTypeIsQuiver(static_cast<ItemType>(t)) ) { continue; }
++			const double wt = pow(0.5, items[t].level / 3.0);
++			bows.push_back({ static_cast<ItemType>(t), wt });
++			total += wt;
++		}
++		if ( bows.empty() ) { return; }
++		double pick = (rng.rand() % 1000000) / 1000000.0 * total;
++		it->type = bows[0].first;
++		for ( auto& b2 : bows ) { pick -= b2.second; if ( pick <= 0 ) { it->type = b2.first; break; } }
++		it->status = static_cast<Status>(DECREPIT + rng.rand() % 4);
++		const int b = rng.rand() % 100;
++		it->beatitude = b < 60 ? 0 : (b < 80 ? 1 : (b < 88 ? 2 : (b < 91 ? 3 : -1)));
++		return;
++	}
++	if ( role == 2 )
++	{
++		static const ItemType staffs[] = { MAGICSTAFF_MAGICMISSILE, MAGICSTAFF_LIGHTNING, MAGICSTAFF_FIRE, MAGICSTAFF_COLD,
++			MAGICSTAFF_SLOW, MAGICSTAFF_SLEEP, MAGICSTAFF_POISON };
++		double total = 0, w[sizeof(staffs) / sizeof(staffs[0])];
++		for ( size_t i = 0; i < sizeof(staffs) / sizeof(staffs[0]); ++i ) { w[i] = pow(0.5, std::max(0, items[staffs[i]].level) / 3.0); total += w[i]; }
++		double pick = (rng.rand() % 1000000) / 1000000.0 * total;
++		it->type = staffs[0];
++		for ( size_t i = 0; i < sizeof(staffs) / sizeof(staffs[0]); ++i ) { pick -= w[i]; if ( pick <= 0 ) { it->type = staffs[i]; break; } }
++		it->status = static_cast<Status>(DECREPIT + rng.rand() % 4);
++		it->beatitude = 0;
++		return;
++	}
++	const Category cat = role >= 0 ? WEAPON : itemCategory(it);
++	if ( cat != WEAPON && cat != ARMOR ) { return; }
++	const bool ranged = cat == WEAPON && (role >= 0 ? role == 1 : isRangedWeapon(it->type));
++	const int slot = checkEquipType(it);
++	std::vector<std::pair<ItemType, double>> pool;
++	double total = 0;
++	for ( int t = 0; t < NUMITEMS; ++t )
++	{
++		if ( items[t].category != cat || items[t].level < 0 || items[t].gold_value > 1500 ) { continue; } // no artifacts
++		if ( itemTypeIsQuiver(static_cast<ItemType>(t)) || t == SACRIFICIAL_DAGGER ) { continue; }
++		if ( cat == WEAPON && (isRangedWeapon(static_cast<ItemType>(t)) || wrIsGun(t)) != ranged ) { continue; }
++		if ( cat == ARMOR )
++		{
++			Item probe = *it;
++			probe.type = static_cast<ItemType>(t);
++			if ( checkEquipType(&probe) != slot ) { continue; }
++		}
++		const double w = pow(0.5, items[t].level / 3.0);
++		pool.push_back({ static_cast<ItemType>(t), w });
++		total += w;
++	}
++	if ( pool.empty() || total <= 0 ) { return; }
++	double pick = (rng.rand() % 1000000) / 1000000.0 * total;
++	for ( auto& p : pool )
++	{
++		pick -= p.second;
++		if ( pick <= 0 ) { it->type = p.first; break; }
++	}
++	it->status = static_cast<Status>(DECREPIT + rng.rand() % 4); // decrepit .. excellent
++	const int b = rng.rand() % 100; // blessing: mostly plain, sometimes blessed, now and then cursed
++	it->beatitude = b < 60 ? 0 : (b < 80 ? 1 : (b < 88 ? 2 : (b < 91 ? 3 : -1)));
++}
++
++void WR::rerollSummonGear(Entity* summon, Stat* st, int rank)
++{
++	if ( !*cvar_wrRandomKit || multiplayer == CLIENT || !summon || !st )
++	{
++		return;
++	}
++	// who this summon is: a name and a fighting role, fixed for its whole life (seeded by its uid alone)
++	BaronyRNG who;
++	const Uint32 whoSeed[2] = { summon->getUID(), 0xB0E5u };
++	who.seedBytes(whoSeed, sizeof(whoSeed));
++	const int roleRoll = who.rand() % 100;
++	const int role = roleRoll < 60 ? 0 : (roleRoll < 85 ? 1 : 2); // melee 60%, bow 25%, staff 15%
++	if ( !strstr(st->name, ", ") )
++	{
++		static const char* const first[] = { "Mor", "Vel", "Ash", "Grim", "Cor", "Lith", "Sar", "Thal", "Vor", "Ebon",
++			"Nyx", "Mal", "Dra", "Sil", "Kal", "Rav", "Bel", "Zeth", "Ul", "Hes", "Quill", "Orr", "Fen", "Gal" };
++		static const char* const last[] = { "aine", "ric", "wyn", "ath", "oth", "ius", "ara", "eth", "ward", "mund",
++			"isse", "ek", "ora", "an", "ith", "elm", "ost", "ugh", "yra", "en" };
++		const std::string special = st->name; // "skeleton knight" / "skeleton sentinel"
++		char name[sizeof(st->name)];
++		snprintf(name, sizeof(name), "%s%s, %s", first[who.rand() % (sizeof(first) / sizeof(first[0]))],
++			last[who.rand() % (sizeof(last) / sizeof(last[0]))], special.c_str());
++		strncpy(st->name, name, sizeof(st->name) - 1);
++		st->name[sizeof(st->name) - 1] = '\0';
++	}
++	if ( role != 0 )
++	{
++		summon->monsterAllyClass = ALLY_CLASS_RANGED; // keeps its distance and shoots
++	}
++	Item* worn[] = { st->weapon, st->shield, st->helmet, st->breastplate, st->gloves, st->shoes, st->cloak, st->mask };
++	for ( int k = 0; k < (int)(sizeof(worn) / sizeof(worn[0])); ++k )
++	{
++		if ( !worn[k] ) { continue; }
++		const Uint32 seed[4] = { summon->getUID(), (Uint32)rank, (Uint32)k, 0x5EE1u };
++		BaronyRNG rng;
++		rng.seedBytes(seed, sizeof(seed));
++		wrRerollSummonItem(worn[k], rng, worn[k] == st->weapon ? role : -1);
++		worn[k]->isDroppable = false; // summons never drop their gear
++	}
++}
++
++int WR::summonLimit(int player)
++{
++	// the Conjurer commands more skeletons as they grow: 1, then 2 at level 5, 3 at 10, 4 at 15
++	if ( player < 0 || player >= MAXPLAYERS || !stats[player] || client_classes[player] != CLASS_CONJURER )
++	{
++		return 1;
++	}
++	return std::min(4, 1 + stats[player]->LVL / 5);
++}
++
++Entity* WR::summonNear(int type, double x, double y, Entity* fallback)
++{
++	// the aimed tile first, then the tiles around it (out to 2), then around the fallback (the caster)
++	Entity* m = summonMonster(static_cast<Monster>(type), x, y);
++	for ( int pass = 0; !m && pass < 2; ++pass )
++	{
++		const real_t cx = pass == 0 ? x : (fallback ? fallback->x : x);
++		const real_t cy = pass == 0 ? y : (fallback ? fallback->y : y);
++		for ( int r = 1; !m && r <= 2; ++r )
++		{
++			for ( int dx = -r; !m && dx <= r; ++dx )
++			{
++				for ( int dy = -r; !m && dy <= r; ++dy )
++				{
++					if ( std::max(abs(dx), abs(dy)) != r ) { continue; } // the ring at distance r
++					m = summonMonster(static_cast<Monster>(type), cx + dx * 16, cy + dy * 16);
++				}
++			}
++		}
++	}
++	return m;
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 03ecc46d..30b556ab 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -22,6 +22,10 @@ namespace WR
+ {
+ 	// a class number from the network or a save: unknown ones become Barbarian (never a random WR class)
+ 	int validClass(int c);
++	void randomizeStartingKit(int player, bool isLocalPlayer); // charclass.cpp: end of initClass
++	void rerollSummonGear(Entity* summon, Stat* st, int rank);  // monster_skeleton.cpp: summoned skeleton gear
++	int summonLimit(int player);                                // how many summoned skeleton knights a player keeps
++	Entity* summonNear(int type, double x, double y, Entity* fallback); // summonMonster with nearby fallbacks
+ 	enum Band { BAND_EARLY = 0, BAND_MID = 1, BAND_LATE = 2, BAND_FACTORY = 3, NUM_BANDS = 4 };
+ 
+ 	// The Abyss: WR's alternate ending, appended after the Sanctum (depth 35) as depths 36-44.
+-- 
+2.55.0
+
