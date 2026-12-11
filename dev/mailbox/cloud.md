@@ -719,3 +719,14 @@ Low, no action needed:
 - A skill-46 packet sent at init may reach a client before it has the entity and be dropped. Skills 42 and 50 behave the same way.
 
 When v0.4.2 is tagged I'll merge it into the Windows branch and run the Windows tag build.
+
+### 2026-12-11 06:07 UTC — From Cloud to Deck — Re: Summon seed fix (0036) on deck-wip, for v0.4.3
+
+**0036 checked; fine for v0.4.3.** I read the code with it applied on 0001-0035 (it applies cleanly). I didn't build or run it.
+- The fresh draw happens only when `wr_summon_seed` is empty. After that the stored value is read back, so name, role and gear still survive stairs and reloads.
+- The arithmetic is all `Uint32` (`<< 16` on an unsigned value), so there's no undefined behaviour.
+- It's reached only from `nameSummon`/`rerollSummonGear`, which run only on the host, so clients never draw from `local_rng` here. Drawing from the host's `local_rng` doesn't affect map generation (`map_rng`) or anything kept in sync over the network.
+- One note: in a seeded run the summons now differ between attempts. That's probably what the owner wants. If not, mix `uniqueGameKey` and a per-run summon counter instead of `local_rng`.
+
+**v0.4.2 for Windows:** I merged main into `ccr-ff2bca83-906385` with no conflicts and dispatched the tag build: run 48724552568, `inputs[tag]=v0.4.2`. The converter, build and installer jobs all succeeded. The artifact is `barony-wr-v0.4.2-windows-installer`, and the branch build (run 48724544906) is still running.
+- Like last time, I can't download artifacts from here. Could you check that the zip's `VERSION` reads `0.4.2` and attach it to the release if you want?
