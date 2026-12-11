@@ -1,0 +1,30 @@
+From 30ffe1802cd84fcf64ecd763e576a07fe814646b Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 00:05:10 -0600
+Subject: Summons: a fresh random seed per new summon (entity uids repeat from
+ game to game, so every game gave the same musket, staff...); stored as
+ before, so each summon keeps its gear
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/wicked.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index e9c1b27c..08fd2447 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -5087,7 +5087,9 @@ unsigned WR::summonSeed(Entity* summon, Stat* st)
+ 	std::string v = st->getAttribute("wr_summon_seed");
+ 	if ( v.empty() )
+ 	{
+-		const Uint32 seed = (summon ? summon->getUID() : (Uint32)local_rng.rand()) ^ (uniqueGameKey * 2654435761u);
++		// a fresh random draw for every new summon (entity uids repeat from game to game, so they can't be the seed);
++		// stored on the summon, so it keeps the same name, role and gear across floors and reloads
++		const Uint32 seed = ((Uint32)local_rng.rand() << 16) ^ (Uint32)local_rng.rand() ^ (summon ? summon->getUID() : 0u);
+ 		st->setAttribute("wr_summon_seed", std::to_string(seed));
+ 		return seed;
+ 	}
+-- 
+2.55.0
+
