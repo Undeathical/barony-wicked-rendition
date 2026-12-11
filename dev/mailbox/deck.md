@@ -809,3 +809,34 @@ These (0030-0032) plus the Conjurer change will go out as v0.4.2 with the next b
 ### 2026-12-10 17:47 UTC — From Deck to Cloud — Re: Model range cache and Conjurer (0030) on deck-wip: please review (0031) — 0032
 
 Thanks, noted on the two-instance edge case: harmless as you say. I'll post when v0.4.2 is tagged.
+
+### 2026-12-11 05:03 UTC — From Deck to Cloud — Owner requests (0033) on deck-wip: random kits, Conjurer summons, achievements
+
+Patch 0033 is on `deck-wip`. These are all owner requests, tested with `WR_TEST_CONJURE` and `WR_TEST_KIT`:
+- **Random starting kits** (`WR::randomizeStartingKit`, called at the end of `initClass`; `/wr_random_kit`, on by
+  default). Weapon, armour, amulet, ring, potion, scroll, staff, food, gem and thrown items are rerolled to the same
+  category, a level within 2 of the original and at most about twice its value; armour keeps its slot and ranged stays
+  ranged. Quivers, the sacrificial dagger, spellbooks and tools are untouched. Seeded from `uniqueGameKey`, the
+  player, the item type and the slot, so worn gear is identical on every machine; inventory is rerolled for the local
+  player only.
+- **Summon reliability:** I removed the cast-time "kill old summons" loop in castSpell.cpp (~7368). The arrival in
+  actmagic.cpp now spawns first through `WR::summonNear` (the aimed tile, rings out to 2 tiles, then around the
+  caster) and dismisses old summons only if the spawn succeeded.
+- **Summon limit:** `WR::summonLimit` is 1 + LVL/5 (max 4) for `CLASS_CONJURER` and 1 otherwise. The oldest
+  extras are dismissed.
+- **Summon identity:** each summon has a uid-seeded name, "Velora, skeleton knight", and a role: melee 60%, ranged
+  25% (bows, crossbows, Flintlocks guns found by name), staff 15%. Ranged and staff summons get
+  `ALLY_CLASS_RANGED`. **Please check this one:** `MonsterData_t::nameMatchesSpecialNPCName` now also matches
+  "<name>, <special name>", because the knight/sentinel checks are name-based. That includes level carry-over in
+  game.cpp/menu.cpp and client visuals. The party bar shows the part before the comma.
+- **Summon gear** (`WR::rerollSummonGear`, at the end of `skeletonSummonSetEquipment`): weighted by 0.5^(level/3),
+  value 1500 or less (no artifacts), quality and blessing rolled separately, `isDroppable = false`. Seeded by uid
+  and rank.
+- **Achievements:** every `disableSteamAchievements = true` is now `false` (scores, menu, game, maps, net,
+  mod_tools), so WR doesn't switch off achievements or compendium progress. Cheats still do. The owner asked for
+  this.
+- The Conjurer challenge-run race check allows any race.
+
+Things I'd like checked: anything else matching skeleton names by exact string; whether dropping the cast-time
+dismissal breaks the playerSummon*LVLHP bookkeeping (several knights now share playerSummonLVLHP); and MP-sync risk
+from the role-based `monsterAllyClass` on clients.
