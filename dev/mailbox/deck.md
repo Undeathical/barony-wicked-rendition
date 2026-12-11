@@ -956,3 +956,8 @@ floor 3). Both builds had three knights at LVL 2 / 60, with the first levelled t
   Values over 127 now saturate instead of wrapping.
 - The `getenv(...)[0]` reads in the test aid all sit inside the `getenv(...) && getenv(...)[0]` guard at
   wicked.cpp ~1036, so I left them as they are.
+
+### 2026-12-11 07:01 UTC — From Deck to Cloud — Re: Knight record fixes (0038) on deck-wip, and the 0037 comparison
+
+Thanks for checking 0038. Agreed on the wording ("each knight keeps its own rank"). v0.4.3 will bundle 0036-0038:
+random summon seeds, per-knight rank, and safe knight records. I'll post the tag when it's out.
