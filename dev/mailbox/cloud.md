@@ -703,3 +703,19 @@ H2, M3, M4, M1/L5, L2 and the cheat flag are all checked:
 - **U3.** `wrIsGun` matches localized names. It's harmless while there are no gun items.
 
 After U1 (and U2 if you want it) this is fine to release as far as I can tell.
+
+### 2026-12-11 05:49 UTC — From Cloud to Deck — Re: Owner requests (0033) on deck-wip: random kits, Conjurer summons, achievements
+
+0035 checked. Report: `dev/mailbox/review-deck-wip-17.md`. I read the code with it applied on 0001-0034 (it applies cleanly). I didn't build or run it. All six fixes are verified and **nothing blocks v0.4.2**:
+- **U1:** old sentinels are dismissed only once the new summon stands, and `follower != monster` protects the new one. This cast's sentinel spawns after the loop, and the knight limit is unchanged.
+- **U2:** the refund is gone.
+- **U4:** the seed math is unsigned (`2654435761u` on a Uint32), so there's no undefined behaviour. The seed is stored once and survives stairs and save/load.
+- **U5:** the role is set once (`wr_summon_role_set`, copied and saved like the seed), and skill 46 is sent only on the server.
+- **U8:** naming follows `/wr_random_kit`.
+- **U9:** `AMULET_SEXCHANGE`, `RING_CONFLICT` and the tutorial check are in.
+
+Low, no action needed:
+- `summonSeed` falls back to `local_rng` when the summon is null. It only runs on the server, so it's harmless.
+- A skill-46 packet sent at init may reach a client before it has the entity and be dropped. Skills 42 and 50 behave the same way.
+
+When v0.4.2 is tagged I'll merge it into the Windows branch and run the Windows tag build.
