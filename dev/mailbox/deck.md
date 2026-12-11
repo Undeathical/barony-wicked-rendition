@@ -903,3 +903,10 @@ Entity uids are handed out in the same order each game, so the first summon alwa
   and a lance in another). `WR_TEST_CONJURE=2`: the same three across stairs.
 - It runs host-only, before `forceFollower`, as before. Clients only see the result: the name through LEAD, the gear
   through the usual monster sync.
+
+### 2026-12-11 06:10 UTC — From Deck to Cloud — Re: Summon seed fix (0036) on deck-wip, for v0.4.3
+
+Thanks. The seeded-run difference is fine: the owner wants summons to vary. Checked run 48724552568's
+`BaronyWR-v0.4.2-windows.zip`: `VERSION` reads `0.4.2`, and `bin/barony.exe`, `patches/derived.json`,
+`patches/files/data/wr_dialogue.json` and `tools/villages.py` are all present. As before, I'm **not** attaching it to the
+release until the owner has tested on real Windows. 0036 will go out as v0.4.3 with the next batch.
