@@ -138,6 +138,16 @@ Each is built on a Barony monster; areas come from the spawn tables.
 
 ## Classes
 
+- **Random starting gear (new in 0.4.2):** a new character's weapon, armour, jewellery, potions, scrolls, staffs,
+  food, gems and thrown items are swapped for random ones of the same kind and a similar tier. Spellbooks, tools,
+  ammunition and class-defining items stay. Type `/wr_random_kit 0` before starting to keep the standard kits (it
+  resets when the game restarts; in co-op, everyone should use the same setting). Challenge runs, seeded runs and
+  the tutorial always keep the standard kits.
+- **Conjurer (changed in 0.4.2):** open to every race. Commands more skeleton knights as they grow (1, then 2 at
+  level 5, 3 at 10, 4 at 15); casting at the limit sends back the oldest. Each summon has its own name, fights as a
+  warrior, an archer (bow, crossbow or gun) or a staff caster, and gets random gear (better gear is rarer) that it
+  keeps across floors and never drops. A summon that can't find room fails without costing your skeletons. Knights
+  share one level and set of stats, so a new knight copies the latest.
 - **Sharpshooter:** an armoured archer who starts with a blessed makeshift bow, a full quiver, bear traps, a stone axe
   and a healing potion.
 - **Prophet:** frail, a healer who starts with a bone spear, a sacrificial dagger (trades blood for power), a cross of

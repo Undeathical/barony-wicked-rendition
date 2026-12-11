@@ -34,6 +34,8 @@ Linux and Steam Deck only for now.
     rogue, wizard), village smiths, priests, sages and innkeepers, renown, feats every 4 levels and dialogue
     choices, plus village notice boards (0.4.1). See [GUIDE.md](GUIDE.md#tabletop-rules-new-in-04).
   - **Two new classes (0.4.1):** the Druid and the Warlock.
+  - **0.4.2:** random starting gear, a stronger Conjurer (more and named skeletons with random gear), achievements
+    stay on, and campaign mods like Prince of Nightmares load in seconds after the first time.
   - **Sound and WR's area music.**
 - **Player guide:** routes, side areas, bosses, monsters and items are all in [GUIDE.md](GUIDE.md).
 - WR's own looks for its marble gates, bloody spear traps and blue furniture; WR's class icons recoloured from
