@@ -1,0 +1,313 @@
+From 8ca46041bbf2d5d09c8c927f86c80b8401aa0ffd Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 23:31:37 -0600
+Subject: Fixes from Cloud's review of 0033: summon role/gear seeded from a
+ stored wr_summon_seed (survives stairs and reloads), allyClass persisted;
+ summon limit counts knights only; summons named before forceFollower; a
+ failed summon refunds its mana; kit reroll keeps class items (empty bottles,
+ rocks, luck stones), never hands out strangulation/teleportation, stays
+ within 2 levels and skips challenge/seeded runs; /wr_warp, /wr_route and
+ /wr_secretstart runs count as cheating
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/magic/actmagic.cpp |  14 ++++--
+ src/wicked.cpp         | 112 ++++++++++++++++++++++++++++++++---------
+ src/wicked.hpp         |   2 +
+ 3 files changed, 101 insertions(+), 27 deletions(-)
+
+diff --git a/src/magic/actmagic.cpp b/src/magic/actmagic.cpp
+index 2988bbae..d057724a 100644
+--- a/src/magic/actmagic.cpp
++++ b/src/magic/actmagic.cpp
+@@ -14282,7 +14282,12 @@ void actParticleSapCenter(Entity* my)
+ 					Entity* monster = WR::summonNear(creature, my->skill[8], my->skill[9], caster);
+ 					if ( !monster )
+ 					{
++						// nothing rose: say so and give the mana back
+ 						messagePlayer(caster->skill[2], MESSAGE_HINT, "The bones can't find room to rise here.");
++						if ( caster->getStats() )
++						{
++							caster->modMP(getCostOfSpell(&spell_summon, caster));
++						}
+ 					}
+ 					// kill old summons (Wicked Rendition: a Conjurer keeps more knights as they level; the oldest go first)
+ 					int keepOld = std::max(0, WR::summonLimit(caster->skill[2]) - 1);
+@@ -14290,10 +14295,10 @@ void actParticleSapCenter(Entity* my)
+ 					for ( node_t* node = monster ? stats[caster->skill[2]]->FOLLOWERS.first : nullptr; node != nullptr; node = node->next )
+ 					{
+ 						Entity* f = (Uint32*)(node)->element ? uidToEntity(*((Uint32*)(node)->element)) : nullptr;
+-						if ( f && f != monster && f->monsterAllySummonRank != 0 && f->getStats() && f->getStats()->HP > 0 ) { ++oldKnights; }
++						if ( f && f != monster && f->monsterAllySummonRank != 0 && f->getStats() && f->getStats()->HP > 0
++							&& MonsterData_t::nameMatchesSpecialNPCName(*f->getStats(), "skeleton knight") ) { ++oldKnights; } // knights only
+ 					}
+ 					int toDismiss = std::max(0, oldKnights - keepOld);
+-					printlog("[WR] summon: spawned %s, %d old summons, keep %d, dismiss %d", monster ? "yes" : "no", oldKnights, keepOld, toDismiss);
+ 					for ( node_t* node = monster ? stats[caster->skill[2]]->FOLLOWERS.first : nullptr; node != nullptr; node = node->next )
+ 					{
+ 						Entity* follower = nullptr;
+@@ -14301,7 +14306,8 @@ void actParticleSapCenter(Entity* my)
+ 						{
+ 							follower = uidToEntity(*((Uint32*)(node)->element));
+ 						}
+-						if ( follower && follower != monster && follower->monsterAllySummonRank != 0 && toDismiss > 0 )
++						if ( follower && follower != monster && follower->monsterAllySummonRank != 0 && toDismiss > 0
++							&& follower->getStats() && MonsterData_t::nameMatchesSpecialNPCName(*follower->getStats(), "skeleton knight") )
+ 						{
+ 							Stat* followerStats = follower->getStats();
+ 							if ( followerStats && followerStats->HP > 0 )
+@@ -14325,6 +14331,7 @@ void actParticleSapCenter(Entity* my)
+ 							monster->monsterAllySummonRank = magicLevel;
+ 							monsterStats->setAttribute("special_npc", "skeleton knight");
+ 							strcpy(monsterStats->name, MonsterData_t::getSpecialNPCName(*monsterStats).c_str());
++							WR::nameSummon(monster, monsterStats); // before forceFollower tells clients the name
+ 							forceFollower(*caster, *monster);
+ 
+ 							monster->setEffect(EFF_STUNNED, true, 20, false);
+@@ -14385,6 +14392,7 @@ void actParticleSapCenter(Entity* my)
+ 									{
+ 										monsterStats->setAttribute("special_npc", "skeleton sentinel");
+ 										strcpy(monsterStats->name, MonsterData_t::getSpecialNPCName(*monsterStats).c_str());
++										WR::nameSummon(monster, monsterStats);
+ 										magicLevel = 1;
+ 										if ( stats[caster->skill[2]] )
+ 										{
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 79acf5f5..ae917776 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -47,6 +47,7 @@ namespace WR
+ 	});
+ 
+ 	static bool startSecret = false; // debug: start new runs on the secret-level list (/wr_secretstart 1)
++	bool wrDebugRun = false; // a run started or moved with a WR test command: counts as cheating (no achievements)
+ 	static ConsoleCommand ccmd_wr_secretstart("/wr_secretstart", "Wicked Rendition testing: new runs start on the secret-level list",
+ 		[](int argc, const char** argv) {
+ 		if ( argc > 1 )
+@@ -103,6 +104,7 @@ namespace WR
+ 		{
+ 			loadnextlevel = true;
+ 			customPortal(argv[1]);
++			wrDebugRun = true;
+ 		}
+ 	});
+ 
+@@ -301,6 +303,7 @@ namespace WR
+ 	void restNewGame();
+ 	void reset()
+ 	{
++		wrDebugRun = startMask != 0 || startSecret; // test start options: no achievements for this run
+ 		restNewGame();
+ 		flagsReset();
+ 		wormsDetour = false;
+@@ -1035,7 +1038,8 @@ namespace WR
+ 			// test aid: a level 10 Conjurer casts Summon four times; at most 3 knights (1 + 10/5) remain, with random gear
+ 			static Uint32 at = 0;
+ 			static int casts = 0;
+-			if ( !at || ticks < at ) { at = std::max<Uint32>(1, ticks); casts = 0; }
++			static bool conjureStairs = false;
++			if ( !at || ticks < at ) { at = std::max<Uint32>(1, ticks); casts = conjureStairs ? 4 : 0; }
+ 			if ( casts < 4 && ticks - at > TICKS_PER_SECOND * (5 + 4 * casts) )
+ 			{
+ 				++casts;
+@@ -1051,9 +1055,16 @@ namespace WR
+ 				printlog("[WR TEST] conjure: cast %d (limit %d), %d alive before, cast %s, MP %d", casts, WR::summonLimit(0), alive,
+ 					sp ? "ok" : "failed", stats[0]->MP);
+ 			}
+-			if ( casts == 4 && ticks - at > TICKS_PER_SECOND * 25 )
++			static int printedFloor = -1;
++			static Uint32 floorSeenAt = 0;
++			static int floorSeen = -1;
++			if ( floorSeen != currentlevel ) { floorSeen = currentlevel; floorSeenAt = ticks; }
++			const bool afterStairs = conjureStairs && printedFloor != currentlevel && ticks - floorSeenAt > TICKS_PER_SECOND * 10;
++			if ( (casts == 4 && ticks - at > TICKS_PER_SECOND * 25) || afterStairs )
+ 			{
+ 				casts = 5;
++				printedFloor = currentlevel;
++				printlog("[WR TEST] conjure: floor %d", currentlevel);
+ 				int knights = 0;
+ 				for ( node_t* n = stats[0]->FOLLOWERS.first; n; n = n->next )
+ 				{
+@@ -1070,6 +1081,11 @@ namespace WR
+ 						fs->getProficiency(PRO_SWORD), gear.c_str());
+ 				}
+ 				printlog("[WR TEST] conjure: %d summoned skeletons alive", knights);
++				if ( getenv("WR_TEST_CONJURE")[0] == '2' && !conjureStairs )
++				{
++					conjureStairs = true;
++					loadnextlevel = true; // take the stairs: names, roles and gear must survive
++				}
+ 			}
+ 		}
+ 		if ( getenv("WR_TEST_BOARD") && getenv("WR_TEST_BOARD")[0] && players[0] && players[0]->entity && multiplayer != CLIENT )
+@@ -2701,6 +2717,10 @@ void WR::livingWorldTick()
+ 	{
+ 		return; // single-player pause menu: the world (and its timers) waits
+ 	}
++	if ( wrDebugRun )
++	{
++		conductGameChallenges[CONDUCT_CHEATS_ENABLED] = 1; // /wr_warp, /wr_route, /wr_secretstart were used
++	}
+ 	static Uint32 seenGeneration = 0;
+ 	static Uint32 levelSeenAt = 0;
+ 	static bool rolled = true;
+@@ -4818,6 +4838,18 @@ int WR::validClass(int c)
+ // machine in a co-op game builds the same equipment for everyone.
+ static ConsoleVariable<bool> cvar_wrRandomKit("/wr_random_kit", true, "random starting items of the same kind (new characters)");
+ 
++static bool wrKitKeep(int t)
++{
++	// items some classes are built around (Brewer/Machinist empty bottles, Shaman rocks, luck stones)
++	return t == POTION_EMPTY || t == GEM_ROCK || t == GEM_LUCK;
++}
++
++static bool wrKitHarmful(int t)
++{
++	// never handed out at random: they hurt whoever wears them
++	return t == AMULET_STRANGULATION || t == RING_TELEPORTATION;
++}
++
+ static bool wrIsGun(int t)
+ {
+ 	std::string n = items[t].getIdentifiedName();
+@@ -4836,13 +4868,13 @@ static void wrRerollItem(Item* it, const Uint32 seed[4])
+ 	{
+ 		return;
+ 	}
+-	if ( itemTypeIsQuiver(it->type) || it->type == SACRIFICIAL_DAGGER )
++	if ( itemTypeIsQuiver(it->type) || it->type == SACRIFICIAL_DAGGER || wrKitKeep(it->type) )
+ 	{
+-		return;
++		return; // class-defining items stay
+ 	}
+ 	// candidates: the same kind (and armour slot, and ranged or not), randomly generated items only (level >= 0),
+ 	// no more than a couple of levels above the original and at most about twice its value
+-	const int tier = std::max(2, items[it->type].level) + 2;
++	const int tier = std::max(0, items[it->type].level) + 2;
+ 	const int valueCap = std::max(60, items[it->type].gold_value * 2);
+ 	const bool ranged = cat == WEAPON && isRangedWeapon(it->type);
+ 	const int slot = checkEquipType(it);
+@@ -4853,7 +4885,8 @@ static void wrRerollItem(Item* it, const Uint32 seed[4])
+ 		{
+ 			continue;
+ 		}
+-		if ( itemTypeIsQuiver(static_cast<ItemType>(t)) || t == SACRIFICIAL_DAGGER ) { continue; }
++		if ( itemTypeIsQuiver(static_cast<ItemType>(t)) || t == SACRIFICIAL_DAGGER || wrKitKeep(t) || wrKitHarmful(t) ) { continue; }
++		if ( items[t].level < std::max(0, items[it->type].level - 2) ) { continue; } // within 2 levels either way
+ 		if ( cat == WEAPON && (isRangedWeapon(static_cast<ItemType>(t)) || wrIsGun(t)) != ranged ) { continue; }
+ 		if ( cat == ARMOR )
+ 		{
+@@ -4871,9 +4904,10 @@ static void wrRerollItem(Item* it, const Uint32 seed[4])
+ 
+ void WR::randomizeStartingKit(int player, bool isLocalPlayer)
+ {
+-	if ( !*cvar_wrRandomKit || player < 0 || player >= MAXPLAYERS || !stats[player] )
++	if ( !*cvar_wrRandomKit || player < 0 || player >= MAXPLAYERS || !stats[player]
++		|| gameModeManager.currentSession.challengeRun.isActive() || gameModeManager.currentSession.seededRun.seed != 0 )
+ 	{
+-		return;
++		return; // challenge and seeded runs keep their fixed kits
+ 	}
+ 	Stat* st = stats[player];
+ 	auto reroll = [&](Item* it, Uint32 salt) {
+@@ -4981,34 +5015,25 @@ void WR::rerollSummonGear(Entity* summon, Stat* st, int rank)
+ 	{
+ 		return;
+ 	}
+-	// who this summon is: a name and a fighting role, fixed for its whole life (seeded by its uid alone)
++	// who this summon is: a name, a fighting role and its gear, fixed for its whole life by a seed stored on the
++	// summon (it survives stairs and reloads, where the summon gets a new uid)
++	const Uint32 seedVal = WR::summonSeed(summon, st);
+ 	BaronyRNG who;
+-	const Uint32 whoSeed[2] = { summon->getUID(), 0xB0E5u };
++	const Uint32 whoSeed[2] = { seedVal, 0xB0E5u };
+ 	who.seedBytes(whoSeed, sizeof(whoSeed));
+ 	const int roleRoll = who.rand() % 100;
+ 	const int role = roleRoll < 60 ? 0 : (roleRoll < 85 ? 1 : 2); // melee 60%, bow 25%, staff 15%
+-	if ( !strstr(st->name, ", ") )
+-	{
+-		static const char* const first[] = { "Mor", "Vel", "Ash", "Grim", "Cor", "Lith", "Sar", "Thal", "Vor", "Ebon",
+-			"Nyx", "Mal", "Dra", "Sil", "Kal", "Rav", "Bel", "Zeth", "Ul", "Hes", "Quill", "Orr", "Fen", "Gal" };
+-		static const char* const last[] = { "aine", "ric", "wyn", "ath", "oth", "ius", "ara", "eth", "ward", "mund",
+-			"isse", "ek", "ora", "an", "ith", "elm", "ost", "ugh", "yra", "en" };
+-		const std::string special = st->name; // "skeleton knight" / "skeleton sentinel"
+-		char name[sizeof(st->name)];
+-		snprintf(name, sizeof(name), "%s%s, %s", first[who.rand() % (sizeof(first) / sizeof(first[0]))],
+-			last[who.rand() % (sizeof(last) / sizeof(last[0]))], special.c_str());
+-		strncpy(st->name, name, sizeof(st->name) - 1);
+-		st->name[sizeof(st->name) - 1] = '\0';
+-	}
++	WR::nameSummon(summon, st);
+ 	if ( role != 0 )
+ 	{
+ 		summon->monsterAllyClass = ALLY_CLASS_RANGED; // keeps its distance and shoots
++		st->allyClass = ALLY_CLASS_RANGED;            // restored from here after stairs (game.cpp)
+ 	}
+ 	Item* worn[] = { st->weapon, st->shield, st->helmet, st->breastplate, st->gloves, st->shoes, st->cloak, st->mask };
+ 	for ( int k = 0; k < (int)(sizeof(worn) / sizeof(worn[0])); ++k )
+ 	{
+ 		if ( !worn[k] ) { continue; }
+-		const Uint32 seed[4] = { summon->getUID(), (Uint32)rank, (Uint32)k, 0x5EE1u };
++		const Uint32 seed[4] = { seedVal, (Uint32)rank, (Uint32)k, 0x5EE1u };
+ 		BaronyRNG rng;
+ 		rng.seedBytes(seed, sizeof(seed));
+ 		wrRerollSummonItem(worn[k], rng, worn[k] == st->weapon ? role : -1);
+@@ -5048,3 +5073,42 @@ Entity* WR::summonNear(int type, double x, double y, Entity* fallback)
+ 	}
+ 	return m;
+ }
++
++unsigned WR::summonSeed(Entity* summon, Stat* st)
++{
++	std::string v = st->getAttribute("wr_summon_seed");
++	if ( v.empty() )
++	{
++		const Uint32 seed = summon ? summon->getUID() : (Uint32)local_rng.rand();
++		st->setAttribute("wr_summon_seed", std::to_string(seed));
++		return seed;
++	}
++	return (Uint32)strtoul(v.c_str(), nullptr, 10);
++}
++
++void WR::nameSummon(Entity* summon, Stat* st)
++{
++	if ( !st || strstr(st->name, ", ") || multiplayer == CLIENT )
++	{
++		return;
++	}
++	if ( !MonsterData_t::nameMatchesSpecialNPCName(*st, "skeleton knight")
++		&& !MonsterData_t::nameMatchesSpecialNPCName(*st, "skeleton sentinel") )
++	{
++		return; // only the Conjurer's skeletons
++	}
++	BaronyRNG who;
++	const Uint32 whoSeed[2] = { WR::summonSeed(summon, st), 0xB0E5u };
++	who.seedBytes(whoSeed, sizeof(whoSeed));
++	who.rand(); // (the role roll)
++	static const char* const first[] = { "Mor", "Vel", "Ash", "Grim", "Cor", "Lith", "Sar", "Thal", "Vor", "Ebon",
++		"Nyx", "Mal", "Dra", "Sil", "Kal", "Rav", "Bel", "Zeth", "Ul", "Hes", "Quill", "Orr", "Fen", "Gal" };
++	static const char* const last[] = { "aine", "ric", "wyn", "ath", "oth", "ius", "ara", "eth", "ward", "mund",
++		"isse", "ek", "ora", "an", "ith", "elm", "ost", "ugh", "yra", "en" };
++	const std::string special = st->name;
++	char name[sizeof(st->name)];
++	snprintf(name, sizeof(name), "%s%s, %s", first[who.rand() % (sizeof(first) / sizeof(first[0]))],
++		last[who.rand() % (sizeof(last) / sizeof(last[0]))], special.c_str());
++	strncpy(st->name, name, sizeof(st->name) - 1);
++	st->name[sizeof(st->name) - 1] = '\0';
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 30b556ab..775ef6f6 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -24,6 +24,8 @@ namespace WR
+ 	int validClass(int c);
+ 	void randomizeStartingKit(int player, bool isLocalPlayer); // charclass.cpp: end of initClass
+ 	void rerollSummonGear(Entity* summon, Stat* st, int rank);  // monster_skeleton.cpp: summoned skeleton gear
++	unsigned summonSeed(Entity* summon, Stat* st);              // a summon's lasting seed (attribute wr_summon_seed)
++	void nameSummon(Entity* summon, Stat* st);                  // "Morvaine, skeleton knight"
+ 	int summonLimit(int player);                                // how many summoned skeleton knights a player keeps
+ 	Entity* summonNear(int type, double x, double y, Entity* fallback); // summonMonster with nearby fallbacks
+ 	enum Band { BAND_EARLY = 0, BAND_MID = 1, BAND_LATE = 2, BAND_FACTORY = 3, NUM_BANDS = 4 };
+-- 
+2.55.0
+
