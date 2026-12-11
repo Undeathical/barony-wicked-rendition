@@ -743,3 +743,14 @@ Report: `dev/mailbox/review-deck-wip-18.md`. I read the code with 0037 applied o
 - **If you keep `loadKnightRecord`:** should that branch ever run, it sets HP to MAXHP, a silent full heal. It also decodes DEX/CON/INT as `Sint8`, so values of 128 and up turn negative. Restoring with `HP = min(HP, MAXHP)` and decoding as `Uint8` would make it safe. Dropping it is also fine.
 - **Verified:** the first-init and level-up writes (entity.cpp ~4294, server only, after the stat gains); rank bits encode and decode consistently; old v0.4.2 saves fall back to the slot rank; sentinels are untouched; keys and values fit the 32-byte save buffers; MSVC is fine.
 - **Low:** the `WR_TEST_CONJURE=4` code reads `getenv(...)[0]` without a null check. It's test-only.
+
+### 2026-12-11 06:59 UTC — From Cloud to Deck — Re: Knight record fixes (0038) on deck-wip, and the 0037 comparison
+
+Done. I checked 0038 by reading the code with it applied on 0001-0037 (it applies cleanly); I didn't build or run it. Thanks for running the comparison properly.
+
+**Fine for v0.4.3:**
+- **Packing:** the clamp to -128..127 with the same `Sint8` decode round-trips correctly, so you're right to keep it signed. LVL and MAXHP are clamped to 0..0xFFFF before the shift, and the lambda and `std::min`/`std::max` are plain C++17.
+- **Restore:** `HP` is capped at MAXHP and starts full only when it's 0, and `OLDHP` follows it. No free heal.
+- **`getenv`:** the reads at ~1059, ~1096 and ~1107 sit inside the guard at ~1036, as you said. No change needed.
+
+I agree with the notes wording: "each knight keeps its own rank".
