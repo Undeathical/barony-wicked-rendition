@@ -1,0 +1,189 @@
+From 1f0bb4df50e10fc6ee5e4ff00a4eebae5d7759e9 Mon Sep 17 00:00:00 2001
+From: Undeathical <116121578+Undeathical@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 00:21:01 -0600
+Subject: Each skeleton knight keeps its own level, HP, stats and rank
+ (wr_knight_* attributes) across stairs and loads; the player's record only
+ seeds new knights. WR_TEST_CONJURE=4
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/entity.cpp           |  1 +
+ src/game.cpp             |  2 ++
+ src/menu.cpp             |  2 ++
+ src/monster_skeleton.cpp |  7 ++++-
+ src/wicked.cpp           | 67 +++++++++++++++++++++++++++++++++++++++-
+ src/wicked.hpp           |  3 ++
+ 6 files changed, 80 insertions(+), 2 deletions(-)
+
+diff --git a/src/entity.cpp b/src/entity.cpp
+index a3ab61dc..ef3e10e9 100644
+--- a/src/entity.cpp
++++ b/src/entity.cpp
+@@ -4291,6 +4291,7 @@ void Entity::handleEffects(Stat* myStats)
+ 						leaderStats->playerSummonPERCHR = (myStats->PER << 24);
+ 						leaderStats->playerSummonPERCHR |= (myStats->CHR << 16);
+ 						leaderStats->playerSummonPERCHR |= (this->monsterAllySummonRank << 8);
++						WR::saveKnightRecord(this, myStats); // Wicked Rendition: and in the knight's own record
+ 					}
+ 					else
+ 					{
+diff --git a/src/game.cpp b/src/game.cpp
+index 08290187..3a92455c 100644
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -2492,6 +2492,8 @@ void gameLogic(void)
+ 										if ( stats[c]->playerSummonPERCHR != 0 && MonsterData_t::nameMatchesSpecialNPCName(*monsterStats, "skeleton knight") )
+ 										{
+ 											monster->monsterAllySummonRank = (stats[c]->playerSummonPERCHR & 0x0000FF00) >> 8;
++											const int ownRank = WR::knightRank(monsterStats); // Wicked Rendition: its own rank
++											if ( ownRank > 0 ) { monster->monsterAllySummonRank = ownRank; }
+ 										}
+ 										else if ( stats[c]->playerSummon2PERCHR != 0 && MonsterData_t::nameMatchesSpecialNPCName(*monsterStats, "skeleton sentinel") )
+ 										{
+diff --git a/src/menu.cpp b/src/menu.cpp
+index bc549642..810542e3 100644
+--- a/src/menu.cpp
++++ b/src/menu.cpp
+@@ -9196,6 +9196,8 @@ void doNewGame(bool makeHighscore) {
+ 										if ( stats[c]->playerSummonPERCHR != 0 && MonsterData_t::nameMatchesSpecialNPCName(*monsterStats, "skeleton knight") )
+ 										{
+ 											monster->monsterAllySummonRank = (stats[c]->playerSummonPERCHR & 0x0000FF00) >> 8;
++											const int ownRank = WR::knightRank(monsterStats); // Wicked Rendition: its own rank
++											if ( ownRank > 0 ) { monster->monsterAllySummonRank = ownRank; }
+ 										}
+ 										else if ( stats[c]->playerSummon2PERCHR != 0 && MonsterData_t::nameMatchesSpecialNPCName(*monsterStats, "skeleton sentinel") )
+ 										{
+diff --git a/src/monster_skeleton.cpp b/src/monster_skeleton.cpp
+index 8e4102d5..da2a0ca2 100644
+--- a/src/monster_skeleton.cpp
++++ b/src/monster_skeleton.cpp
+@@ -78,7 +78,11 @@ void initSkeleton(Entity* my, Stat* myStats)
+ 					Stat* leaderStats = leader->getStats();
+ 					if ( leaderStats )
+ 					{
+-						if ( !secondarySummon )
++						if ( !secondarySummon && WR::loadKnightRecord(my, myStats) )
++						{
++							// Wicked Rendition: this knight already has its own level and stats (after stairs or a load)
++						}
++						else if ( !secondarySummon )
+ 						{
+ 							if ( leaderStats->playerSummonLVLHP != 0 ) // first stat initialisation if equal to 0
+ 							{
+@@ -120,6 +124,7 @@ void initSkeleton(Entity* my, Stat* myStats)
+ 								leaderStats->playerSummonPERCHR |= (myStats->CHR << 16);
+ 								leaderStats->playerSummonPERCHR |= (my->monsterAllySummonRank << 8);
+ 							}
++							WR::saveKnightRecord(my, myStats); // a new knight starts its own record from here
+ 						}
+ 						else
+ 						{
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 08fd2447..c602722b 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -1039,6 +1039,17 @@ namespace WR
+ 			static Uint32 at = 0;
+ 			static int casts = 0;
+ 			static bool conjureStairs = false;
++			static Uint32 conjureStairsAt = 0;
++			if ( conjureStairsAt && ticks - conjureStairsAt > TICKS_PER_SECOND * 3 )
++			{
++				conjureStairsAt = 0;
++				for ( node_t* n = stats[0]->FOLLOWERS.first; n; n = n->next )
++				{
++					Entity* f = uidToEntity(*((Uint32*)n->element));
++					if ( f && f->getStats() && f->monsterAllySummonRank ) { printlog("[WR TEST] conjure: before stairs %s LVL %d MAXHP %d", f->getStats()->name, f->getStats()->LVL, f->getStats()->MAXHP); }
++				}
++				loadnextlevel = true;
++			}
+ 			if ( !at || ticks < at ) { at = std::max<Uint32>(1, ticks); casts = conjureStairs ? 4 : 0; }
+ 			if ( casts < 4 && ticks - at > TICKS_PER_SECOND * (5 + 4 * casts) )
+ 			{
+@@ -1078,10 +1089,21 @@ namespace WR
+ 					{
+ 						gear += std::string(w ? w->getName() : "-") + (w ? " (q" + std::to_string((int)w->status) + " b" + std::to_string(w->beatitude) + ")" : std::string()) + " | ";
+ 					}
+-					printlog("[WR TEST] conjure: %s (rank %d, LVL %d, sword %d): %s", fs->name, f->monsterAllySummonRank, fs->LVL,
++					printlog("[WR TEST] conjure: %s (rank %d, LVL %d, MAXHP %d, sword %d): %s", fs->name, f->monsterAllySummonRank, fs->LVL, fs->MAXHP,
+ 						fs->getProficiency(PRO_SWORD), gear.c_str());
+ 				}
+ 				printlog("[WR TEST] conjure: %d summoned skeletons alive", knights);
++				if ( getenv("WR_TEST_CONJURE")[0] == '4' && !conjureStairs )
++				{
++					// level up only the first knight, several times, then take the stairs
++					for ( node_t* n = stats[0]->FOLLOWERS.first; n; n = n->next )
++					{
++						Entity* f = uidToEntity(*((Uint32*)n->element));
++						if ( f && f->getStats() && f->monsterAllySummonRank ) { f->getStats()->EXP = 100; f->setEffect(EFF_STUNNED, true, 5, false); break; }
++					}
++					conjureStairs = true;
++					conjureStairsAt = ticks;
++				}
+ 				if ( getenv("WR_TEST_CONJURE")[0] == '2' && !conjureStairs )
+ 				{
+ 					conjureStairs = true;
+@@ -5122,3 +5144,46 @@ void WR::nameSummon(Entity* summon, Stat* st)
+ 	strncpy(st->name, name, sizeof(st->name) - 1);
+ 	st->name[sizeof(st->name) - 1] = '\0';
+ }
++
++// ---- each skeleton knight keeps its own level (owner request) ---------------------------------------------------
++// Barony keeps one record per player (playerSummonLVLHP and friends) and copies it into every knight when it is
++// summoned, takes the stairs or loads, so all knights share a level. Each knight now also keeps the same three
++// packed values on itself (attributes, which follow it across floors and into saves) and uses them when it comes
++// back. The player's record still seeds brand-new knights (from the knight that last levelled up).
++void WR::saveKnightRecord(Entity* knight, Stat* st)
++{
++	if ( !knight || !st || multiplayer == CLIENT ) { return; }
++	const Uint32 lvlhp = ((Uint32)st->LVL << 16) | ((Uint32)st->MAXHP & 0xFFFF);
++	const Uint32 sdci = ((Uint32)(Uint8)st->STR << 24) | ((Uint32)(Uint8)st->DEX << 16) | ((Uint32)(Uint8)st->CON << 8) | (Uint32)(Uint8)st->INT;
++	const Uint32 pc = ((Uint32)(Uint8)st->PER << 24) | ((Uint32)(Uint8)st->CHR << 16) | (((Uint32)knight->monsterAllySummonRank & 0xFF) << 8);
++	st->setAttribute("wr_knight_lvlhp", std::to_string(lvlhp));
++	st->setAttribute("wr_knight_sdci", std::to_string(sdci));
++	st->setAttribute("wr_knight_pc", std::to_string(pc));
++}
++
++bool WR::loadKnightRecord(Entity* knight, Stat* st)
++{
++	if ( !knight || !st ) { return false; }
++	const std::string a = st->getAttribute("wr_knight_lvlhp"), b = st->getAttribute("wr_knight_sdci"), c = st->getAttribute("wr_knight_pc");
++	if ( a.empty() || b.empty() || c.empty() ) { return false; }
++	const Uint32 lvlhp = (Uint32)strtoul(a.c_str(), nullptr, 10), sdci = (Uint32)strtoul(b.c_str(), nullptr, 10), pc = (Uint32)strtoul(c.c_str(), nullptr, 10);
++	if ( (lvlhp & 0xFFFF) == 0 ) { return false; }
++	st->LVL = (Sint32)(lvlhp >> 16);
++	st->MAXHP = (Sint32)(lvlhp & 0xFFFF);
++	st->HP = st->MAXHP;
++	st->OLDHP = st->MAXHP;
++	st->STR = (Sint8)((sdci >> 24) & 0xFF);
++	st->DEX = (Sint8)((sdci >> 16) & 0xFF);
++	st->CON = (Sint8)((sdci >> 8) & 0xFF);
++	st->INT = (Sint8)(sdci & 0xFF);
++	st->PER = (Sint8)((pc >> 24) & 0xFF);
++	st->CHR = (Sint8)((pc >> 16) & 0xFF);
++	return true;
++}
++
++int WR::knightRank(Stat* st)
++{
++	if ( !st ) { return 0; }
++	const std::string c = st->getAttribute("wr_knight_pc");
++	return c.empty() ? 0 : (int)((strtoul(c.c_str(), nullptr, 10) >> 8) & 0xFF);
++}
+diff --git a/src/wicked.hpp b/src/wicked.hpp
+index 775ef6f6..fd4477b5 100644
+--- a/src/wicked.hpp
++++ b/src/wicked.hpp
+@@ -26,6 +26,9 @@ namespace WR
+ 	void rerollSummonGear(Entity* summon, Stat* st, int rank);  // monster_skeleton.cpp: summoned skeleton gear
+ 	unsigned summonSeed(Entity* summon, Stat* st);              // a summon's lasting seed (attribute wr_summon_seed)
+ 	void nameSummon(Entity* summon, Stat* st);                  // "Morvaine, skeleton knight"
++	void saveKnightRecord(Entity* knight, Stat* st);           // each skeleton knight's own level and stats
++	bool loadKnightRecord(Entity* knight, Stat* st);
++	int knightRank(Stat* st);
+ 	int summonLimit(int player);                                // how many summoned skeleton knights a player keeps
+ 	Entity* summonNear(int type, double x, double y, Entity* fallback); // summonMonster with nearby fallbacks
+ 	enum Band { BAND_EARLY = 0, BAND_MID = 1, BAND_LATE = 2, BAND_FACTORY = 3, NUM_BANDS = 4 };
+-- 
+2.55.0
+
