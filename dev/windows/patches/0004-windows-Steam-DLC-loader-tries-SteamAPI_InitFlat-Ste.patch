@@ -1,0 +1,101 @@
+From 9e303cf1ca2bc74960bd7c2a8a1eda574a29090d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 18 Dec 2026 23:48:26 +0000
+Subject: [PATCH] windows: Steam DLC loader tries SteamAPI_InitFlat /
+ SteamInternal_SteamAPI_Init (new SDKs drop the SteamAPI_Init export)
+
+Also tries SteamApps v008/v009/v007 and logs exactly which exports are missing and the init error text.
+---
+ src/wicked.cpp | 68 +++++++++++++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 62 insertions(+), 6 deletions(-)
+
+diff --git a/src/wicked.cpp b/src/wicked.cpp
+index 21e25a37..8d7be1a4 100644
+--- a/src/wicked.cpp
++++ b/src/wicked.cpp
+@@ -160,20 +160,76 @@ namespace WR
+ 			printlog("[WR]: Steam: %s not found, DLC ownership not checked (%s)", steamLibName, steamLoadError());
+ 			return;
+ 		}
+-		using InitFn = bool (*)();
++		// Init: SDK 1.58+ no longer exports the plain SteamAPI_Init (it is an inline in steam_api.h), so try the
++		// flat SteamAPI_InitFlat, then SteamInternal_SteamAPI_Init, then the legacy bool SteamAPI_Init.
++		// The first two return ESteamAPIInitResult (0 = OK) and fill a char[1024] error message.
++		using InitFlatFn = int (*)(char*);
++		using InitInternalFn = int (*)(const char*, char*);
++		using InitLegacyFn = bool (*)();
+ 		using AppsFn = void* (*)();
+ 		using DlcFn = bool (*)(void*, unsigned);
+-		auto init = (InitFn)steamSym(steamLib, "SteamAPI_Init");
+-		auto apps = (AppsFn)steamSym(steamLib, "SteamAPI_SteamApps_v008");
++		auto initFlat = (InitFlatFn)steamSym(steamLib, "SteamAPI_InitFlat");
++		auto initInternal = (InitInternalFn)steamSym(steamLib, "SteamInternal_SteamAPI_Init");
++		auto initLegacy = (InitLegacyFn)steamSym(steamLib, "SteamAPI_Init");
++		static const char* const appsNames[] = { "SteamAPI_SteamApps_v008", "SteamAPI_SteamApps_v009", "SteamAPI_SteamApps_v007" };
++		AppsFn apps = nullptr;
++		for ( const char* n : appsNames )
++		{
++			apps = (AppsFn)steamSym(steamLib, n);
++			if ( apps )
++			{
++				break;
++			}
++		}
+ 		auto dlc = (DlcFn)steamSym(steamLib, "SteamAPI_ISteamApps_BIsDlcInstalled");
+-		if ( !init || !apps || !dlc )
++		if ( (!initFlat && !initInternal && !initLegacy) || !apps || !dlc )
+ 		{
++			std::string missing;
++			auto addMissing = [&](const char* n) { missing += (missing.empty() ? "" : ", "); missing += n; };
++			if ( !initFlat && !initInternal && !initLegacy )
++			{
++				addMissing("SteamAPI_InitFlat");
++				addMissing("SteamInternal_SteamAPI_Init");
++				addMissing("SteamAPI_Init");
++			}
++			if ( !apps )
++			{
++				for ( const char* n : appsNames )
++				{
++					addMissing(n);
++				}
++			}
++			if ( !dlc )
++			{
++				addMissing("SteamAPI_ISteamApps_BIsDlcInstalled");
++			}
++			printlog("[WR]: Steam: missing exports: %s", missing.c_str());
+ 			printlog("[WR]: Steam: %s lacks the expected functions, DLC ownership not checked", steamLibName);
+ 			return;
+ 		}
+-		if ( !init() )
++		char initErr[1024] = "";
++		bool initOk = false;
++		const char* initVia = "";
++		if ( initFlat )
++		{
++			initVia = "SteamAPI_InitFlat";
++			initOk = initFlat(initErr) == 0;
++		}
++		else if ( initInternal )
++		{
++			initVia = "SteamInternal_SteamAPI_Init";
++			initOk = initInternal(nullptr, initErr) == 0;
++		}
++		else
++		{
++			initVia = "SteamAPI_Init";
++			initOk = initLegacy();
++		}
++		if ( !initOk )
+ 		{
+-			printlog("[WR]: Steam: SteamAPI_Init failed (is Steam running?), DLC ownership not checked");
++			initErr[sizeof(initErr) - 1] = '\0';
++			printlog("[WR]: Steam: SteamAPI_Init failed (is Steam running?), DLC ownership not checked (%s: %s)",
++				initVia, initErr[0] ? initErr : "no message");
+ 			return;
+ 		}
+ 		steamInited = true;
+-- 
+2.43.0
+
