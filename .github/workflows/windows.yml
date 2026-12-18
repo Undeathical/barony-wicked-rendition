@@ -73,16 +73,78 @@ jobs:
             sdl2 sdl2-image sdl2-net sdl2-ttf libpng zlib physfs rapidjson dirent glew
           if ($LASTEXITCODE) { throw "vcpkg failed" }
 
+      - name: FMOD sound (optional, needs the FMOD_TOKEN secret)
+        shell: pwsh
+        env:
+          HAS_FMOD: ${{ secrets.FMOD_TOKEN != '' }}
+          GH_TOKEN: ${{ secrets.FMOD_TOKEN }}
+        run: |
+          # Without the secret nothing happens here and the build is silent (FMOD_ENABLED=OFF), as before.
+          # FMOD files are only ever in $env:RUNNER_TEMP (never in the repo or an artifact); barony.exe links
+          # against fmod_vc.lib, and fmod.dll is NOT shipped: install.ps1 copies it from the user's Barony.
+          if ($env:HAS_FMOD -ne 'true') { Write-Host 'FMOD_TOKEN not set: building without sound.'; exit 0 }
+          $ErrorActionPreference = 'Continue'
+          $dl = Join-Path $env:RUNNER_TEMP 'fmod-dl'
+          $ex = Join-Path $env:RUNNER_TEMP 'fmod-x'
+          Remove-Item $dl, $ex -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force $dl, $ex | Out-Null
+          function Warn($m) { Write-Host "::warning::FMOD: $m Building without sound." }
+          function Find-Fmod($dir) {
+            $script:hpp = Get-ChildItem $dir -Recurse -Filter fmod.hpp -ErrorAction SilentlyContinue | Select-Object -First 1
+            $script:lib = Get-ChildItem $dir -Recurse -Filter fmod_vc.lib -ErrorAction SilentlyContinue |
+                          Sort-Object { $_.FullName -notmatch 'x64' } | Select-Object -First 1
+          }
+          gh release download fmod -R undeathical/barony-wr-fmod --pattern '*' -D $dl
+          if ($LASTEXITCODE -ne 0) { Warn 'could not download the fmod release.'; exit 0 }
+          $zip = Get-ChildItem $dl -Filter '*.zip' | Select-Object -First 1
+          $installer = Get-ChildItem $dl -Filter '*.exe' | Sort-Object { $_.Name -notlike '*win*installer*' } | Select-Object -First 1
+          $hpp = $null; $lib = $null
+          if ($zip) {
+            Write-Host "Zip: $($zip.Name)"
+            Expand-Archive -LiteralPath $zip.FullName -DestinationPath $ex -Force
+            Find-Fmod $ex
+          }
+          if ((-not $hpp -or -not $lib) -and $installer) {
+            Write-Host "Installer: $($installer.Name)"
+            & 'C:\Program Files\7-Zip\7z.exe' x -y "-o$ex" $installer.FullName | Out-Null
+            Find-Fmod $ex
+            if (-not $hpp -or -not $lib) {
+              Write-Host '7-Zip did not give fmod.hpp and fmod_vc.lib; running the installer silently instead.'
+              $ex2 = Join-Path $env:RUNNER_TEMP 'fmod-i'
+              Remove-Item $ex2 -Recurse -Force -ErrorAction SilentlyContinue
+              # /D must be last and unquoted
+              Start-Process -Wait -FilePath $installer.FullName -ArgumentList '/S', "/D=$ex2"
+              Find-Fmod $ex2
+            }
+          }
+          if (-not $hpp -or -not $lib) { Warn 'fmod.hpp or fmod_vc.lib not found in the release asset.'; exit 0 }
+          $ver = Get-ChildItem $hpp.DirectoryName -Filter fmod_common.h | Select-String -Pattern 'define\s+FMOD_VERSION\s+0x([0-9a-fA-F]+)' |
+                 Select-Object -First 1
+          if ($ver) {
+            $v = $ver.Matches[0].Groups[1].Value
+            Write-Host "FMOD_VERSION 0x$v"
+            if ($v -notmatch '^00020[2]') { Write-Host "::warning::FMOD version 0x$v is not 2.02.x. Barony's Windows fmod.dll is 2.02.x, so other headers fail at runtime with error 20." }
+          } else { Write-Host '::warning::FMOD: FMOD_VERSION not found in fmod_common.h.' }
+          Write-Host "fmod.hpp: $($hpp.FullName)"
+          Write-Host "fmod_vc.lib: $($lib.FullName)"
+          "FMOD_INCLUDE_DIR=$($hpp.DirectoryName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "FMOD_LIBRARY=$($lib.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Configure
         shell: pwsh
         run: |
           $inst = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
+          # FMOD: FindFMOD.cmake skips its own search when FMOD_INCLUDE_DIR and FMOD_LIBRARY are already cached.
+          $fmod = @('-DFMOD_ENABLED=OFF')
+          if ($env:FMOD_INCLUDE_DIR -and $env:FMOD_LIBRARY) {
+            $fmod = @('-DFMOD_ENABLED=ON', "-DFMOD_INCLUDE_DIR:PATH=$env:FMOD_INCLUDE_DIR", "-DFMOD_LIBRARY:FILEPATH=$env:FMOD_LIBRARY")
+          }
           cmake -S barony -B build -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=x64-windows "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" `
             -DCMAKE_PREFIX_PATH="$inst" `
             -DCMAKE_LIBRARY_PATH="$inst\lib;$inst\lib\manual-link" `
-            -DFMOD_ENABLED=OFF -DOPENAL_ENABLED=OFF `
+            @fmod -DOPENAL_ENABLED=OFF `
             -DSTEAMWORKS_ENABLED=0 -DEOS_ENABLED=0 -DPLAYFAB_ENABLED=0 -DCURL_ENABLED=0 -DOPUS_ENABLED=0 -DTHEORAPLAYER_ENABLED=0 `
             "-DCMAKE_CXX_FLAGS=/std:c++17 /Zc:__cplusplus /bigobj /EHsc /MP /w /I$inst\include /I$inst\include\SDL2" `
             "-DCMAKE_EXE_LINKER_FLAGS=/LIBPATH:$inst\lib glew32.lib" `
@@ -114,7 +176,7 @@ jobs:
           $exe = Get-ChildItem build -Recurse -Filter barony.exe | Select-Object -First 1
           Copy-Item $exe.FullName out/
           # DLLs: take those applocal copied next to the exe, else from vcpkg bin
-          Get-ChildItem $exe.DirectoryName -Filter *.dll | Copy-Item -Destination out/
+          Get-ChildItem $exe.DirectoryName -Filter *.dll | Where-Object { $_.Name -notlike 'fmod*' } | Copy-Item -Destination out/
           if (-not (Get-ChildItem out -Filter SDL2.dll)) {
             Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" -Filter *.dll | Copy-Item -Destination out/
           }

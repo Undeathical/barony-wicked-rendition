@@ -38,6 +38,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $workshop '2665193278') | O
 'x' | Set-Content (Join-Path $barony 'editor.exe')
 'sdl' | Set-Content (Join-Path $barony 'SDL2.dll')
 'steamapi' | Set-Content (Join-Path $barony 'steam_api64.dll')
+'fmodfake' | Set-Content (Join-Path $barony 'fmod.dll')
 '371970' | Set-Content (Join-Path $barony 'steam_appid.txt')
 'icon' | Set-Content (Join-Path $barony 'readme.txt')
 'map' | Set-Content (Join-Path $barony 'maps\start.lmp')
@@ -106,6 +107,7 @@ foreach ($d in @('maps', 'lang', 'music', 'images', 'models')) {
 }
 Check (Test-Path (Join-Path $inst 'maps\start.lmp')) 'data visible through the junction'
 Check (Test-Path (Join-Path $inst 'steam_api64.dll')) 'steam_api64.dll copied from Barony'
+Check (Test-Path (Join-Path $inst 'fmod.dll')) 'fmod.dll copied from Barony (optional in real installs)'
 Check ((Get-FileHash (Join-Path $inst 'SDL2.dll')).Hash -ne (Get-FileHash (Join-Path $barony 'SDL2.dll')).Hash) 'our SDL2.dll was used, not Barony''s'
 Check (-not (Test-Path (Join-Path $inst 'editor.exe'))) 'editor.exe not copied'
 Check (Test-Path (Join-Path $inst 'steam_appid.txt')) 'steam_appid.txt present'

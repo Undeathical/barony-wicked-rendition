@@ -12,8 +12,8 @@ workflow, `dev/windows/**` or `engine/**`, and on manual dispatch (Actions tab, 
    (`--ignore-whitespace`, because Windows checkouts may turn the patch files' LF into CRLF);
 3. installs sdl2, sdl2-image, sdl2-net, sdl2-ttf, libpng, zlib, physfs, rapidjson, dirent and glew with vcpkg
    (x64-windows; binary archives cached with actions/cache);
-4. configures CMake (default Visual Studio generator, x64, vcpkg toolchain, `/std:c++17`) with FMOD, OpenAL,
-   Steamworks, EOS, PlayFab, CURL, Opus and TheoraPlayer all off, and builds `barony` in Release;
+4. configures CMake (default Visual Studio generator, x64, vcpkg toolchain, `/std:c++17`) with OpenAL,
+   Steamworks, EOS, PlayFab, CURL, Opus and TheoraPlayer off (FMOD off unless the optional FMOD step ran), and builds `barony` in Release;
 5. uploads the artifact `barony-wr-windows`: `barony.exe` plus the DLLs vcpkg copies next to it (SDL2, SDL2_image,
    SDL2_net, SDL2_ttf, freetype, libpng16, libz, bz2, brotli, physfs, glew32), about 6.5 MB zipped.
 
@@ -64,9 +64,31 @@ uses the port adds are inside the Steam Workshop code (`STEAMWORKS`, off here). 
    case happened (`[WR]: Steam: ...`).
 
 
+## Sound (FMOD)
+
+Optional. FMOD's files are proprietary, so they are never committed and never put in an artifact. One-time setup:
+
+1. Create a **private** repo `undeathical/barony-wr-fmod`.
+2. Make a release tagged `fmod` with ONE asset, either
+   - `fmod-core.zip`: the `api\core` folder of the FMOD Engine zipped (contains `inc\` and `lib\x64\fmod_vc.lib`;
+     made with `Compress-Archive`), or
+   - the FMOD Engine **2.02.x** Windows installer (`fmodstudioapi202xxwin-installer.exe`), extracted with 7-Zip
+     (falling back to a silent `/S /D=` install).
+3. Create a fine-grained PAT with Contents: read on that repo and save it as repo secret `FMOD_TOKEN`.
+
+The version **must be 2.02.x**: Barony's Windows `fmod.dll` is 2.02.x, and 2.03/2.04 headers fail at runtime with
+FMOD error 20. The workflow logs `FMOD_VERSION` and warns if it is not 2.02.
+
+The "FMOD sound" step runs only if the secret is set, downloads the release with `gh release download`, searches for
+`fmod.hpp` and `fmod_vc.lib`, and passes `-DFMOD_ENABLED=ON -DFMOD_INCLUDE_DIR=... -DFMOD_LIBRARY=...` (`FindFMOD.cmake`
+uses cached values instead of searching). If anything is missing it warns and builds silent. `barony.exe` links the
+import lib; `fmod.dll` is not in the artifact. `install.ps1` copies `fmod.dll` from the user's Steam Barony folder
+(warning "no fmod.dll in Barony: the game will be silent" if absent).
+
 ## Disabled / missing on Windows
 
-- No sound: FMOD is off (its files can't go in a public repo). The game builds and runs silent.
+- Sound is optional (FMOD files can't go in a public repo). Without the `FMOD_TOKEN` secret the build has
+  `-DFMOD_ENABLED=OFF` and the game runs silent. With it, see "Sound (FMOD)" above.
 - No Steam (`STEAMWORKS`) or Epic (`EOS`), no PlayFab, CURL, Opus, TheoraPlayer (intro videos). The Linux build
   has these off too except for the DLC loader (`libsteam_api` via dlopen on Linux, `steam_api64.dll` via LoadLibrary on
   Windows, see patch 0002).
@@ -76,7 +98,7 @@ uses the port adds are inside the Steam Workshop code (`STEAMWORKS`, off here). 
 
 - Test the exe (including the Steam DLC shim and %APPDATA% folder): nothing has been run yet (not on real Windows, not under Proton).
 - Run the installer and converter on real Windows with real Barony/WR files (see "Installer" below, "Not tested").
-- Sound: FMOD Engine could be added later as a repository secret (download in the workflow, never committed).
+- Sound (FMOD) is wired up but untested until the owner creates the private repo, release and secret (see "Sound (FMOD)").
 - Ask Deck to make `package.sh` keep `.github/` and `dev/windows/`.
 
 
@@ -216,4 +238,4 @@ tools/ stays unmodified and can be updated without rebuilding the exe.
 - SmartScreen / antivirus reactions to an unsigned PyInstaller exe (PyInstaller one-file exes are sometimes flagged).
 - `play.bat` as a non-Steam shortcut; Windows 10 vs 11 differences; non-ASCII user names (the script is ASCII and
   uses .NET paths, but nothing was run with such a profile).
-- No sound (FMOD off) and no Steam overlay in this build.
+- Sound (needs the FMOD setup below, otherwise silent) and no Steam overlay in this build.

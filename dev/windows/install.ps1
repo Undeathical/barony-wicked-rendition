@@ -413,7 +413,7 @@ foreach ($it in $items) {
     if ($skipNames -contains $it.Name.ToLowerInvariant()) { continue }
     if ($it.PSIsContainer) { $linkDirs += $it }
     elseif ($it.Extension -ieq '.dll') {
-        if ($it.Name -ieq 'steam_api64.dll') { $copyFiles += $it }    # our own libraries are used instead of the rest
+        if ($it.Name -ieq 'steam_api64.dll' -or $it.Name -ieq 'fmod.dll') { $copyFiles += $it }    # our own libraries are used instead of the rest
     }
     elseif ($it.Extension -ieq '.pdb' -or $it.Extension -ieq '.lib') { continue }
     else { $copyFiles += $it }
@@ -428,6 +428,7 @@ if ($Dry) {
     foreach ($f in $copyFiles) { Say "  copy      $($f.Name)" }
     Say "  copy      barony.exe + DLLs from $BinDir"
     if (-not (Test-Path -LiteralPath (Join-Path $BaronyDirResolved 'steam_api64.dll'))) { Say '  (no steam_api64.dll in Barony: DLC would not be unlocked)' }
+    if (-not (Test-Path -LiteralPath (Join-Path $BaronyDirResolved 'fmod.dll'))) { Say '  (no fmod.dll in Barony: the game will be silent)' }
     if (-not (Test-Path -LiteralPath (Join-Path $BaronyDirResolved 'steam_appid.txt'))) { Say "  write     steam_appid.txt ($BARONY_APP)" }
     Say '  write     play.bat'
     if (-not $SkipConvert) { Say "  build     wr-data in $InstallDir (BARONY_DIR=$BaronyDirResolved BARONY_WORKSHOP_DIR=$WorkshopResolved BARONY_WR_USER_DIR=$UserDir)" }
@@ -475,6 +476,9 @@ foreach ($f in (Get-ChildItem -LiteralPath $BinDir -Force | Where-Object { -not 
 }
 if (-not (Test-Path -LiteralPath (Join-Path $InstallDir 'steam_api64.dll'))) {
     Say "warning: Barony's steam_api64.dll not found; DLC will not be unlocked from Steam."
+}
+if (-not (Test-Path -LiteralPath (Join-Path $InstallDir 'fmod.dll'))) {
+    Say "warning: no fmod.dll in Barony: the game will be silent."
 }
 if (-not (Test-Path -LiteralPath (Join-Path $InstallDir 'steam_appid.txt'))) {
     Set-Content -LiteralPath (Join-Path $InstallDir 'steam_appid.txt') -Value $BARONY_APP -Encoding ASCII
