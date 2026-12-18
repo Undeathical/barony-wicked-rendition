@@ -1,25 +1,25 @@
-From 9e303cf1ca2bc74960bd7c2a8a1eda574a29090d Mon Sep 17 00:00:00 2001
+From cbf8acf4797caef38f6645bb3c3d5438dd5098a1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 18 Dec 2026 23:48:26 +0000
-Subject: [PATCH] windows: Steam DLC loader tries SteamAPI_InitFlat /
- SteamInternal_SteamAPI_Init (new SDKs drop the SteamAPI_Init export)
+Subject: [PATCH] windows: Steam init passes the SteamApps interface version,
+ falls back to SteamAPI_InitSafe
 
-Also tries SteamApps v008/v009/v007 and logs exactly which exports are missing and the init error text.
 ---
- src/wicked.cpp | 68 +++++++++++++++++++++++++++++++++++++++++++++-----
- 1 file changed, 62 insertions(+), 6 deletions(-)
+ src/wicked.cpp | 91 ++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 85 insertions(+), 6 deletions(-)
 
 diff --git a/src/wicked.cpp b/src/wicked.cpp
-index 21e25a37..8d7be1a4 100644
+index 21e25a37..cc768538 100644
 --- a/src/wicked.cpp
 +++ b/src/wicked.cpp
-@@ -160,20 +160,76 @@ namespace WR
+@@ -160,22 +160,101 @@ namespace WR
  			printlog("[WR]: Steam: %s not found, DLC ownership not checked (%s)", steamLibName, steamLoadError());
  			return;
  		}
 -		using InitFn = bool (*)();
 +		// Init: SDK 1.58+ no longer exports the plain SteamAPI_Init (it is an inline in steam_api.h), so try the
-+		// flat SteamAPI_InitFlat, then SteamInternal_SteamAPI_Init, then the legacy bool SteamAPI_Init.
++		// flat SteamAPI_InitFlat, then SteamInternal_SteamAPI_Init, then SteamAPI_InitSafe, then the legacy
++		// bool SteamAPI_Init; each is tried only if the one before it is missing or failed.
 +		// The first two return ESteamAPIInitResult (0 = OK) and fill a char[1024] error message.
 +		using InitFlatFn = int (*)(char*);
 +		using InitInternalFn = int (*)(const char*, char*);
@@ -30,6 +30,7 @@ index 21e25a37..8d7be1a4 100644
 -		auto apps = (AppsFn)steamSym(steamLib, "SteamAPI_SteamApps_v008");
 +		auto initFlat = (InitFlatFn)steamSym(steamLib, "SteamAPI_InitFlat");
 +		auto initInternal = (InitInternalFn)steamSym(steamLib, "SteamInternal_SteamAPI_Init");
++		auto initSafe = (InitLegacyFn)steamSym(steamLib, "SteamAPI_InitSafe");
 +		auto initLegacy = (InitLegacyFn)steamSym(steamLib, "SteamAPI_Init");
 +		static const char* const appsNames[] = { "SteamAPI_SteamApps_v008", "SteamAPI_SteamApps_v009", "SteamAPI_SteamApps_v007" };
 +		AppsFn apps = nullptr;
@@ -43,14 +44,15 @@ index 21e25a37..8d7be1a4 100644
 +		}
  		auto dlc = (DlcFn)steamSym(steamLib, "SteamAPI_ISteamApps_BIsDlcInstalled");
 -		if ( !init || !apps || !dlc )
-+		if ( (!initFlat && !initInternal && !initLegacy) || !apps || !dlc )
++		if ( (!initFlat && !initInternal && !initSafe && !initLegacy) || !apps || !dlc )
  		{
 +			std::string missing;
 +			auto addMissing = [&](const char* n) { missing += (missing.empty() ? "" : ", "); missing += n; };
-+			if ( !initFlat && !initInternal && !initLegacy )
++			if ( !initFlat && !initInternal && !initSafe && !initLegacy )
 +			{
 +				addMissing("SteamAPI_InitFlat");
 +				addMissing("SteamInternal_SteamAPI_Init");
++				addMissing("SteamAPI_InitSafe");
 +				addMissing("SteamAPI_Init");
 +			}
 +			if ( !apps )
@@ -72,17 +74,38 @@ index 21e25a37..8d7be1a4 100644
 +		char initErr[1024] = "";
 +		bool initOk = false;
 +		const char* initVia = "";
++		auto initFailed = [&](const char* via)
++		{
++			initErr[sizeof(initErr) - 1] = '\0';
++			printlog("[WR]: Steam: %s failed: %s", via, initErr[0] ? initErr : "no message");
++			initErr[0] = '\0';
++		};
 +		if ( initFlat )
 +		{
 +			initVia = "SteamAPI_InitFlat";
 +			initOk = initFlat(initErr) == 0;
++			if ( !initOk )
++			{
++				initFailed(initVia);
++			}
 +		}
-+		else if ( initInternal )
++		if ( !initOk && initInternal )
 +		{
++			// Same list the SDK's inline SteamAPI_InitEx passes: NUL-separated, ending in a double NUL
++			// (the string literal supplies the last NUL).
 +			initVia = "SteamInternal_SteamAPI_Init";
-+			initOk = initInternal(nullptr, initErr) == 0;
++			initOk = initInternal("STEAMAPPS_INTERFACE_VERSION008\0", initErr) == 0;
++			if ( !initOk )
++			{
++				initFailed(initVia);
++			}
 +		}
-+		else
++		if ( !initOk && initSafe )
++		{
++			initVia = "SteamAPI_InitSafe";
++			initOk = initSafe();
++		}
++		if ( !initOk && initLegacy )
 +		{
 +			initVia = "SteamAPI_Init";
 +			initOk = initLegacy();
@@ -90,12 +113,13 @@ index 21e25a37..8d7be1a4 100644
 +		if ( !initOk )
  		{
 -			printlog("[WR]: Steam: SteamAPI_Init failed (is Steam running?), DLC ownership not checked");
-+			initErr[sizeof(initErr) - 1] = '\0';
-+			printlog("[WR]: Steam: SteamAPI_Init failed (is Steam running?), DLC ownership not checked (%s: %s)",
-+				initVia, initErr[0] ? initErr : "no message");
++			printlog("[WR]: Steam: SteamAPI_Init failed (is Steam running?), DLC ownership not checked (last tried %s)", initVia);
  			return;
  		}
++		printlog("[WR]: Steam: initialised via %s", initVia);
  		steamInited = true;
+ 		void* steamApps = apps();
+ 		if ( !steamApps )
 -- 
 2.43.0
 

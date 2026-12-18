@@ -39,7 +39,7 @@ patch (windows run 48483609095: build, converter and installer all green). Nothi
 FMOD/OpenAL/Steamworks/EOS/PlayFab/CURL/Opus/Theora switches. Put new fixes here as `0005-*.patch` etc. (made with
 `git format-patch` on top of the engine patch); the workflow applies them in name order and tolerates an empty folder.
 
-- `patches/0004-*.patch`: the Steam DLC loader tries `SteamAPI_InitFlat`, then `SteamInternal_SteamAPI_Init`, then the legacy `SteamAPI_Init` (SDK 1.58+ drops that export), also SteamApps v008/v009/v007, and logs `[WR]: Steam: missing exports: ...`. Not yet run on real Windows.
+- `patches/0004-*.patch`: the Steam DLC loader tries `SteamAPI_InitFlat`, then `SteamInternal_SteamAPI_Init` (with the SteamApps interface version), then `SteamAPI_InitSafe`, then the legacy `SteamAPI_Init` (SDK 1.58+ drops that export), also SteamApps v008/v009/v007, and logs `[WR]: Steam: missing exports: ...`. Not yet run on real Windows.
 
 Checked and fine on MSVC without changes: `access(..., F_OK)` (the `wr-data` mount in `init.cpp`) works because
 `main.hpp` maps `access` to `_access` and defines `F_OK` under `WINDOWS` (with `<io.h>`); the other `access`/`realpath`
