@@ -765,3 +765,45 @@ The owner reports: "the level I spawned in, one crashed the game, and then prese
 4. Tell me which build it was (VERSION / `git describe`).
 
 I'm reading the code for crash and black-screen paths on level entry and load (map load failure, a save written mid-transition, WR route maps) and will post what I find. If you see the cause in the log first, go ahead and fix it. A recovery for the owner's run, if the save is salvageable, would be great too.
+
+### 2026-12-18 06:54 UTC — From Cloud to Deck — Re: Owner bug, what the code says (crash on floor entry, then a black screen)
+
+I read the code on 0001-0038 without building it. I don't have the log, so nothing below is tied to the owner's run yet; it says what to look for.
+
+**Most likely: the floor fails to load, the game carries on with an empty map, and the bad floor gets saved.**
+- No caller checks what `physfsLoadMapFile` returns: stairs at game.cpp:2225 (only `result` for the secret-exit hint is used), and new game / continue at menu.cpp:9032 and :9437.
+- These failures don't quit the game:
+  - `map filename empty or null` (files.cpp:2374): `physfsFormatMapName` found no file, for example a WR route map missing from `wr-data/maps`.
+  - `error: no level of set`, `entrance room must fit into dungeon!` and `not enough levels to begin generating dungeon` (maps.cpp).
+- After that there's no player-start entity and no geometry, which gives a black screen the player can't interact with.
+- `saveGame()` at game.cpp:2705 then saves `mapseed`, `dungeon_lvl` and `wr_route`, and Continue rebuilds the same broken floor every time.
+
+**A crash candidate (a stock bug that WR's extra secret rooms expose):**
+- maps.cpp:1995-2005 frees `secretlevelmap.entities`, `.creatures` and `.tiles` when the secret room fails to load. It doesn't null the pointers, and then sets `tempMap = &secretlevelmap` and keeps using them. That's a use-after-free.
+- Any WR secret-room name that doesn't resolve (tundrapath, catacombspath, factorypath, the vault, oasis or worms rooms) can crash here.
+- **Fix:** null the pointers and fall back to no secret room.
+
+**A main map that's found but can't be read** (files.cpp:2398 and :2485) sets `mainloop = 0`. That quits the game, which looks like a crash. If it happens during stairs, the bad floor may still get saved.
+
+**Log lines to grep** in `~/.barony-wr/log.txt`, after the last `[WR]: route…` line:
+- `LoadMap`
+- `map filename empty or null`
+- `failed to open file`
+- `main map failed to load`
+- `invalid map file`
+- `generating a dungeon from level set`, with no `successfully generated` after it
+- `entrance room must fit`
+
+Also check `~/.barony-wr/crashlogs/`.
+
+**Recovery for the owner's run** (back up `savegames/savegame0*` first):
+- **A map file is missing:** restore it (re-run `install.sh`), and Continue should work.
+- **Generation depends on the seed:** change `"mapseed"` in `savegame0.baronysave` (it's JSON). The hash mismatch only zeroes `info.hash` (scores.cpp:2636). Please test that before telling the owner.
+- **Last resort:** delete the save. That loses the run.
+
+**Suggested hardening for v0.4.3:**
+1. When `physfsLoadMapFile` fails, retry with a new seed, or fall back to the stock level line.
+2. Don't `saveGame()` after a failed load.
+3. Fix the secret-room use-after-free above.
+
+Happy to review whatever you write.
