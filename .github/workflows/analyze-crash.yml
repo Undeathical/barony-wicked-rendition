@@ -1,0 +1,140 @@
+name: analyze-crash
+
+# Symbolizes a crash dump (uploaded as a release asset on the private repo Undeathical/barony-wr-fmod)
+# with cdb.exe and the barony.pdb from the build that produced the crashing exe.
+# The dump and PDB are never uploaded anywhere; only a sanitized stack/analysis goes to this (public) job log.
+
+on:
+  push:
+    branches: [ccr-ff2bca83-906385]
+    paths: [dev/windows/crash-request.json]
+  workflow_dispatch:
+    inputs:
+      crash_tag:
+        description: 'Release tag in Undeathical/barony-wr-fmod holding the crash zip (e.g. crash-1)'
+        required: true
+        type: string
+      build_run_id:
+        description: 'Actions run id whose barony-wr-pdb artifact matches the crashing build'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read and validate crash_tag / build_run_id
+        shell: pwsh
+        env:
+          IN_TAG: ${{ inputs.crash_tag }}
+          IN_RUN: ${{ inputs.build_run_id }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $tag = $env:IN_TAG; $run = $env:IN_RUN
+          } else {
+            $req = Get-Content dev/windows/crash-request.json -Raw | ConvertFrom-Json
+            $tag = [string]$req.crash_tag; $run = [string]$req.build_run_id
+          }
+          if ($tag -notmatch '^[0-9A-Za-z._-]+$') { throw "bad crash_tag" }
+          if ($run -notmatch '^[0-9]+$') { throw "bad build_run_id" }
+          "CRASH_TAG=$tag" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "BUILD_RUN_ID=$run" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "crash_tag=$tag build_run_id=$run"
+
+      - name: Download crash release assets (private repo, REST API)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.FMOD_TOKEN }}
+        run: |
+          if ($env:CRASH_TAG -notmatch '^[0-9A-Za-z._-]+$') { throw "bad crash_tag" }
+          if (-not $env:GH_TOKEN) { throw "secret FMOD_TOKEN is not set" }
+          New-Item -ItemType Directory -Force crash | Out-Null
+          $rel = gh api "repos/Undeathical/barony-wr-fmod/releases/tags/$($env:CRASH_TAG)" | ConvertFrom-Json
+          if ($LASTEXITCODE -or -not $rel.assets) { throw "no release/assets for tag $($env:CRASH_TAG)" }
+          foreach ($a in $rel.assets) {
+            $name = [IO.Path]::GetFileName(($a.name -replace '\\','/'))
+            Write-Host "asset $($a.id) $name ($($a.size) bytes)"
+            gh api -H "Accept: application/octet-stream" "repos/Undeathical/barony-wr-fmod/releases/assets/$($a.id)" > "crash/$name"
+            if ($LASTEXITCODE) { throw "download failed for $name" }
+          }
+          Get-ChildItem crash -Filter *.zip | ForEach-Object {
+            $dest = Join-Path 'crash' ($_.BaseName -replace '[^0-9A-Za-z._-]','_')
+            Expand-Archive -LiteralPath $_.FullName -DestinationPath $dest -Force
+          }
+          $dmp = Get-ChildItem crash -Recurse -Filter *.dmp | Select-Object -First 1
+          if (-not $dmp) { throw "no .dmp found in the release assets" }
+          "DMP=$($dmp.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "dump: $($dmp.Name) ($($dmp.Length) bytes)"
+
+      - name: Download barony-wr-pdb artifact from the build run
+        uses: actions/download-artifact@v4
+        with:
+          name: barony-wr-pdb
+          run-id: ${{ env.BUILD_RUN_ID }}
+          github-token: ${{ github.token }}
+          path: pdb
+
+      - name: Locate cdb.exe
+        shell: pwsh
+        run: |
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          if (-not (Test-Path $cdb)) {
+            $f = Get-ChildItem 'C:\Program Files (x86)\Windows Kits','C:\Program Files\Windows Kits' -Recurse -Filter cdb.exe -ErrorAction SilentlyContinue |
+                 Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+            if ($f) { $cdb = $f.FullName }
+          }
+          if (-not (Test-Path $cdb)) {
+            Write-Host 'cdb.exe not found; trying winget install Microsoft.WindowsSDK'
+            winget install --id Microsoft.WindowsSDK.10.0.26100 -e --accept-package-agreements --accept-source-agreements --silent 2>&1 | Out-Host
+            $f = Get-ChildItem 'C:\Program Files (x86)\Windows Kits' -Recurse -Filter cdb.exe -ErrorAction SilentlyContinue |
+                 Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+            if ($f) { $cdb = $f.FullName }
+          }
+          if (-not (Test-Path $cdb)) {
+            Write-Host '::error::cdb.exe (Debugging Tools for Windows) not found on this runner and could not be installed; add the SDK "Debugging Tools" feature manually.'
+            exit 1
+          }
+          "CDB=$cdb" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "cdb: $cdb"
+
+      - name: Run cdb on the dump
+        shell: pwsh
+        run: |
+          $pdbdir = (Resolve-Path pdb).Path
+          Get-ChildItem $pdbdir | Format-Table Name, Length
+          New-Item -ItemType Directory -Force C:\symcache | Out-Null
+          $sym = "srv*C:\symcache*https://msdl.microsoft.com/download/symbols;$pdbdir"
+          # kn (not kP) so no parameter/string contents are printed; no memory-dump commands are used.
+          # -lines on the command line already enables source-line info (.lines would toggle it off).
+          $cmds = '.symopt+0x40; .reload /f barony.exe; .ecxr; kn 40; lmvm barony; !analyze -v; q'
+          & $env:CDB -z $env:DMP -y $sym -i $pdbdir -lines -c $cmds *> raw-cdb.txt
+          Write-Host "cdb exit code: $LASTEXITCODE; raw output lines: $((Get-Content raw-cdb.txt).Count)"
+
+      - name: Sanitize and print (public log)
+        shell: pwsh
+        run: |
+          $lines = Get-Content raw-cdb.txt
+          $out = foreach ($l in $lines) {
+            # drop raw memory dump style lines (db/dq/dd output, address followed by hex bytes/qwords)
+            if ($l -match '^[0-9a-fA-F]{8}`?[0-9a-fA-F]{8}\s+([0-9a-fA-F]{2}[ -]){8,}') { continue }
+            if ($l -match '^[0-9a-fA-F]{8}`?[0-9a-fA-F]{8}\s+([0-9a-fA-F]{8,16}`?[0-9a-fA-F]{0,8}\s+){2,}') { continue }
+            if ($l -match '^\s*[0-9a-fA-F]{8}`?[0-9a-fA-F]{8}\s+[0-9a-fA-F]{2}(\s|-)[0-9a-fA-F]{2}') { continue }
+            $l -replace 'C:\\Users\\[^\\]+', 'C:\Users\<user>' -replace '/Users/[^/]+', '/Users/<user>'
+          }
+          $out | Set-Content sanitized.txt
+          Write-Host "---- symbolized crash analysis (sanitized) ----"
+          $out | ForEach-Object { Write-Host $_ }
+          Write-Host "---- barony.exe timestamp check ----"
+          Write-Host "Compare 'Timestamp:' of barony in lmvm above with the dump's module timestamp; a mismatch means the wrong build_run_id was used."
+          if ($out -match 'barony\.pdb' -and $out -match 'private pdb symbols|Symbol type:\s+PDB') { Write-Host 'PDB loaded.' }
+          else { Write-Host '::warning::barony.pdb may not have matched the dump (check lmvm output for "export symbols" / "no symbols").' }
