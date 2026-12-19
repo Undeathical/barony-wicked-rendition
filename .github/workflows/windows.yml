@@ -146,8 +146,8 @@ jobs:
             -DCMAKE_LIBRARY_PATH="$inst\lib;$inst\lib\manual-link" `
             @fmod -DOPENAL_ENABLED=OFF `
             -DSTEAMWORKS_ENABLED=0 -DEOS_ENABLED=0 -DPLAYFAB_ENABLED=0 -DCURL_ENABLED=0 -DOPUS_ENABLED=0 -DTHEORAPLAYER_ENABLED=0 `
-            "-DCMAKE_CXX_FLAGS=/std:c++17 /Zc:__cplusplus /bigobj /EHsc /MP /w /I$inst\include /I$inst\include\SDL2" `
-            "-DCMAKE_EXE_LINKER_FLAGS=/LIBPATH:$inst\lib glew32.lib" `
+            "-DCMAKE_CXX_FLAGS=/std:c++17 /Zc:__cplusplus /bigobj /EHsc /MP /w /I$inst\include /I$inst\include\SDL2 /Zi" `
+            "-DCMAKE_EXE_LINKER_FLAGS=/LIBPATH:$inst\lib glew32.lib /DEBUG /OPT:REF /OPT:ICF" `
             "-DCMAKE_C_FLAGS=/w /I$inst\include /I$inst\include\SDL2"
           if ($LASTEXITCODE) { throw "configure failed" }
 
@@ -181,11 +181,27 @@ jobs:
             Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" -Filter *.dll | Copy-Item -Destination out/
           }
           Get-ChildItem out | Format-Table Name, Length
+          # debug symbols for crash dumps: a separate folder, never in out/ (out/ goes into the installer)
+          New-Item -ItemType Directory -Force pdb | Out-Null
+          $pdb = Get-ChildItem build -Recurse -Filter barony.pdb | Select-Object -First 1
+          if ($pdb) {
+            Copy-Item $pdb.FullName pdb/
+            Copy-Item $exe.FullName pdb/
+            Get-ChildItem pdb | Format-Table Name, Length
+          } else {
+            Write-Host '::warning::barony.pdb not found under build/; no symbols artifact this time.'
+          }
 
       - uses: actions/upload-artifact@v4
         with:
           name: barony-wr-windows
           path: out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: barony-wr-pdb${{ env.TAG != '' && format('-{0}', env.TAG) || '' }}
+          path: pdb/
+          if-no-files-found: warn
 
   converter:
     runs-on: windows-latest
