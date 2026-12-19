@@ -1,0 +1,116 @@
+From 037b4e9318fa28b3c7f2185619731b39362ce54a Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Sat, 19 Dec 2026 06:41:21 +0000
+Subject: [PATCH] Tooltip format fix: choose snprintf arguments from the
+ template's actual conversions (an older WR item_tooltips.json
+ spellbook_magic_current template has %s but no skill-name conversion first,
+ which crashed spellbook tooltips)
+
+---
+ src/mod_tools.cpp | 63 ++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 59 insertions(+), 4 deletions(-)
+
+diff --git a/src/mod_tools.cpp b/src/mod_tools.cpp
+index a50b7e4d..c1609fb0 100644
+--- a/src/mod_tools.cpp
++++ b/src/mod_tools.cpp
+@@ -4915,6 +4915,49 @@ void ItemTooltips_t::formatItemDescription(const int player, std::string tooltip
+ 	return;
+ }
+ 
++#ifndef EDITOR
++// Conversion letters of every printf conversion in a format string, in order, e.g. "%+d%% of %s" -> "ds".
++// Skips "%%", flags, width, precision and length modifiers. A '*' width/precision is reported as '*'.
++// Used because tooltip templates from an older item_tooltips.json (e.g. Wicked Rendition's wr-data) can have
++// different conversions than the stock v5 ones, and passing the wrong argument types to snprintf crashes.
++static std::string tooltipPrintfConversions(const char* fmt)
++{
++	std::string out;
++	for ( const char* c = fmt; c && *c; ++c )
++	{
++		if ( *c != '%' ) { continue; }
++		++c;
++		if ( *c == '%' ) { continue; }
++		while ( *c && strchr("-+ #0'", *c) ) { ++c; }
++		while ( *c && (isdigit((unsigned char)*c) || *c == '*') )
++		{
++			if ( *c == '*' ) { out += '*'; }
++			++c;
++		}
++		if ( *c == '.' )
++		{
++			++c;
++			while ( *c && (isdigit((unsigned char)*c) || *c == '*') )
++			{
++				if ( *c == '*' ) { out += '*'; }
++				++c;
++			}
++		}
++		while ( *c && strchr("hlLqjzt", *c) ) { ++c; }
++		if ( !*c ) { break; }
++		out += *c;
++	}
++	return out;
++}
++
++// Conversion letter of the first printf conversion in fmt, or 0 if there is none.
++static char tooltipFirstPrintfConversion(const char* fmt)
++{
++	std::string conv = tooltipPrintfConversions(fmt);
++	return conv.empty() ? 0 : conv[0];
++}
++#endif
++
+ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType, Item& item, std::string& str, std::string detailTag, Frame* parentFrame)
+ {
+ #ifndef EDITOR
+@@ -6255,14 +6298,26 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
+ 			Sint32 INT = stats[player] ? statGetINT(stats[player], players[player]->entity) : 0;
+ 			Sint32 skill = stats[player] ? stats[player]->getModifiedProficiency(spell->skillID) : 0;
+ 			Sint32 total = std::min(SKILL_LEVEL_LEGENDARY, INT + skill);
+-			if ( str.find("%s") != std::string::npos )
++			// stock v5: "Current %s + INT stat: %d (%s)"; older WR item_tooltips.json: "Current Magic skill + INT stat: %d (%s)"
++			const std::string conv = tooltipPrintfConversions(str.c_str());
++			if ( conv == "sds" )
+ 			{
+ 				snprintf(buf, sizeof(buf), str.c_str(), Player::SkillSheet_t::getSkillNameFromID(spell->skillID, true).c_str(), INT + skill, getProficiencyLevelName(INT + skill).c_str());
+ 			}
+-			else
++			else if ( conv == "ds" )
+ 			{
+ 				snprintf(buf, sizeof(buf), str.c_str(), INT + skill, getProficiencyLevelName(INT + skill).c_str());
+ 			}
++			else
++			{
++				static bool loggedBadTemplate = false;
++				if ( !loggedBadTemplate )
++				{
++					loggedBadTemplate = true;
++					printlog("[WR]: spellbook_magic_current template has unexpected conversions '%s' (expected 'sds' or 'ds'); showing it unformatted", conv.c_str());
++				}
++				snprintf(buf, sizeof(buf), "%s", str.c_str());
++			}
+ 		}
+ 		else
+ 		{
+@@ -6389,7 +6444,7 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
+ 			int spellcastingAbility = std::min(std::max(0, stats[player]->getModifiedProficiency(spell->skillID)
+ 				+ statGetINT(stats[player], players[player]->entity)), 100);
+ 			int chance = ((100 - (spellcastingAbility)) / 3.0); // 33% after rolling to fizzle, 66% success
+-			if ( str.find("%s") != std::string::npos )
++			if ( tooltipFirstPrintfConversion(str.c_str()) == 's' )
+ 			{
+ 				snprintf(buf, sizeof(buf), str.c_str(), Player::SkillSheet_t::getSkillNameFromID(spell->skillID, true).c_str(), chance);
+ 			}
+@@ -6403,7 +6458,7 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
+ 			spell_t* spell = getSpellFromItem(player, &item, false);
+ 			if ( !spell ) { return; }
+ 
+-			if ( str.find("%s") != std::string::npos )
++			if ( tooltipFirstPrintfConversion(str.c_str()) == 's' )
+ 			{
+ 				snprintf(buf, sizeof(buf), str.c_str(), Player::SkillSheet_t::getSkillNameFromID(spell->skillID, true).c_str());
+ 			}
+-- 
+2.43.0
+

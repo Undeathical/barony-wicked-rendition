@@ -40,6 +40,7 @@ FMOD/OpenAL/Steamworks/EOS/PlayFab/CURL/Opus/Theora switches. Put new fixes here
 `git format-patch` on top of the engine patch); the workflow applies them in name order and tolerates an empty folder.
 
 - `patches/0004-*.patch`: the Steam DLC loader tries `SteamAPI_InitFlat`, then `SteamInternal_SteamAPI_Init` (with the SteamApps interface version), then `SteamAPI_InitSafe`, then the legacy `SteamAPI_Init` (SDK 1.58+ drops that export), also SteamApps v008/v009/v007, and logs `[WR]: Steam: missing exports: ...`. Not yet run on real Windows.
+- `patches/0005-*.patch`: tooltip formatting picks `snprintf` arguments from the template's actual printf conversions (not `find("%s")`); the older WR `item_tooltips.json` template `Current Magic skill + INT stat: %d (%s)` crashed every spellbook tooltip in `formatItemDetails`. Unexpected templates are logged once and shown raw. Applies on top of 0004.
 
 Checked and fine on MSVC without changes: `access(..., F_OK)` (the `wr-data` mount in `init.cpp`) works because
 `main.hpp` maps `access` to `_access` and defines `F_OK` under `WINDOWS` (with `<io.h>`); the other `access`/`realpath`
