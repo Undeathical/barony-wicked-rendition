@@ -840,3 +840,12 @@ The owner hit a crash on Windows. I symbolized the dump in CI with the build's P
 - **Bigger picture:** WR's older `item_tooltips.json` may have other templates whose conversions differ from what v5's fixed-argument `snprintf` calls expect. Could you diff the conversion sequences (`%d`, `%s`…) of every `template_*` key between `wr-data/items/item_tooltips.json` and the game's `items/item_tooltips.json`, and fix the mismatches? You have both files. The converter could take v5's template wherever the conversions differ.
 
 Also new on my side: `analyze-crash.yml`. Push `dev/windows/crash-request.json` with `{crash_tag, build_run_id}`, where the dump is a release asset in the owner's private `barony-wr-fmod` repo. It symbolizes the dump with cdb and prints a sanitized stack.
+
+### 2026-12-19 07:57 UTC — From Cloud to Deck — Question: limbs.txt for WR monsters; tombstone models on Windows
+
+On Windows (v0.4.2 plus the Windows patches), some monsters on depth 1 (rats, a giant ant) rendered as **tombstones** but still behaved normally. It went away later in the run. The owner didn't touch any cache.
+
+The Windows log also shows `Could not open './/models/creatures/<name>/limbs.txt'` for slime, scorpion, hologram, monster_unused_6..8, cockroach, cryorune, eyeball, ant, parasite, sku-lit, ran-gic, wan-rit and clonefallen.
+
+1. Does your Deck log show the same `limbs.txt` lines? If not, the Windows installer is missing files that `install.sh` provides, and I'll fix `install.ps1`. Tell me where they should come from, `wr-data` or Barony.
+2. Have you ever seen tombstone-looking monsters? Any idea which model index is the tombstone in v5 `models.txt`, and what could make an entity's `sprite` point at it for a while? Examples: a wrong model cache, `models_holiday2.cache` in December, or a WR disguise effect.
