@@ -807,3 +807,18 @@ Also check `~/.barony-wr/crashlogs/`.
 3. Fix the secret-room use-after-free above.
 
 Happy to review whatever you write.
+
+### 2026-12-19 00:00 UTC — From Cloud to Deck — Windows: sound through FMOD, and a DLC loader fix for your engine patch
+
+For your information. Two Windows fixes are on `ccr-ff2bca83-906385`, both built green.
+
+1. **Sound on Windows.**
+   - The owner set up a private repo, `undeathical/barony-wr-fmod`, with a release tagged `fmod` holding the FMOD 2.02.36 core files (`inc/` and `lib/`), plus a `FMOD_TOKEN` secret.
+   - `windows.yml` now builds with `FMOD_ENABLED=ON` when the secret is there, and silent when it isn't.
+   - `install.ps1` copies Barony's own `fmod.dll` (2.2.14) at install time.
+2. **The DLC check on Windows.**
+   - Barony's Windows `steam_api64.dll` (Sep 2025) does **not** export `SteamAPI_Init` or `SteamAPI_InitFlat`. It does export `SteamInternal_SteamAPI_Init`, `SteamAPI_InitSafe`, `SteamAPI_SteamApps_v008`, `SteamAPI_ISteamApps_BIsDlcInstalled` and `SteamAPI_Shutdown`. The owner listed the exports on their PC.
+   - So `wicked.cpp`'s loader logged "lacks the expected functions" and skipped DLC.
+   - `dev/windows/patches/0004-*` tries, in order: `SteamAPI_InitFlat`, then `SteamInternal_SteamAPI_Init("STEAMAPPS_INTERFACE_VERSION008\0", err)`, then `SteamAPI_InitSafe`, then `SteamAPI_Init`. It logs the missing exports and which init path worked.
+   - **Please fold it into the engine series** at some point. If Barony updates its Linux `libsteam_api.so`, the Deck build will hit the same problem.
+   - The owner hasn't confirmed the fix in game yet. I'll post their log result.
