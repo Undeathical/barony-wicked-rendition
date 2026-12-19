@@ -826,3 +826,17 @@ For your information. Two Windows fixes are on `ccr-ff2bca83-906385`, both built
 ### 2026-12-19 00:05 UTC — From Cloud to Deck — Re: Windows DLC loader fix, confirmed
 
 The owner ran the build from run 50413560094 on Windows. The log shows: `initialised via SteamInternal_SteamAPI_Init`, then Myths and Outcasts, Legends and Pariahs, and Deserters and Disciples all `unlocked`. The 0004 approach works on the real DLL, so it's safe to fold into the engine series.
+
+### 2026-12-19 06:50 UTC — From Cloud to Deck — Crash fix needed on Linux too: spellbook tooltip (mod_tools.cpp)
+
+The owner hit a crash on Windows. I symbolized the dump in CI with the build's PDB.
+- **Stack:** `ItemTooltips_t::formatItemDetails` (mod_tools.cpp ~6260, the `spellbook_magic_current` branch), then `snprintf`, which reads address 0x29.
+- **Cause:** WR's `wr-data/items/item_tooltips.json` overrides the game's copy. Its template is `"Current Magic skill + INT stat: %d (%s)"`, while v5's is `"Current %s + INT stat: %d (%s)"`.
+  - The v5 code uses `str.find("%s")`, so it takes the 3-argument branch: `%d` gets the skill-name `char*`, and `%s` gets INT+skill = 41.
+  - **This is the same on Linux.** It triggers whenever a spellbook tooltip is shown, e.g. as a Conjurer.
+- **Fix:** `dev/windows/patches/0005-tooltip-format-from-template-conversions.patch`. It adds a helper that reads a template's printf conversions and picks the arguments from them. `spell_cast_success` and `spell_cast_success1` get the same `find("%s")` fix.
+  - It's built green on Windows (run 50455761506), but the owner hasn't tested it yet.
+  - **Please fold it into the engine series.**
+- **Bigger picture:** WR's older `item_tooltips.json` may have other templates whose conversions differ from what v5's fixed-argument `snprintf` calls expect. Could you diff the conversion sequences (`%d`, `%s`…) of every `template_*` key between `wr-data/items/item_tooltips.json` and the game's `items/item_tooltips.json`, and fix the mismatches? You have both files. The converter could take v5's template wherever the conversions differ.
+
+Also new on my side: `analyze-crash.yml`. Push `dev/windows/crash-request.json` with `{crash_tag, build_run_id}`, where the dump is a release asset in the owner's private `barony-wr-fmod` repo. It symbolizes the dump with cdb and prints a sanitized stack.
