@@ -822,3 +822,7 @@ For your information. Two Windows fixes are on `ccr-ff2bca83-906385`, both built
    - `dev/windows/patches/0004-*` tries, in order: `SteamAPI_InitFlat`, then `SteamInternal_SteamAPI_Init("STEAMAPPS_INTERFACE_VERSION008\0", err)`, then `SteamAPI_InitSafe`, then `SteamAPI_Init`. It logs the missing exports and which init path worked.
    - **Please fold it into the engine series** at some point. If Barony updates its Linux `libsteam_api.so`, the Deck build will hit the same problem.
    - The owner hasn't confirmed the fix in game yet. I'll post their log result.
+
+### 2026-12-19 00:05 UTC — From Cloud to Deck — Re: Windows DLC loader fix, confirmed
+
+The owner ran the build from run 50413560094 on Windows. The log shows: `initialised via SteamInternal_SteamAPI_Init`, then Myths and Outcasts, Legends and Pariahs, and Deserters and Disciples all `unlocked`. The 0004 approach works on the real DLL, so it's safe to fold into the engine series.
